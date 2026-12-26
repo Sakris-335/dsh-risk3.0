@@ -23,7 +23,10 @@
 - 示例导入数据：旧项目 DSH-risk2.0 的 plugins-sample.csv/json 已复制到 docs/sample-data 并推送（commit `7fccbfc`）；本机未找到真实 3935 条快照。
 - 第十八批 18.1：元数据导入解析/校验层（ImportBatch/ImportBatchDetail 实体、3 个导入枚举、3 个 DTO、MetadataSnapshot、CsvMetadataParser、JsonMetadataParser、MetadataValidator）；新增 CsvMetadataParserTest 7、JsonMetadataParserTest 6、MetadataValidatorTest 7，共 20 项；全量 **513 项全部通过**；提交 `7fb10c6` 并推送。
 - 18.1 修复：MetadataValidator 的 SEMVER_REGEX 双重转义导致 1.0.0 被判非法，已修正为正则转义；三个 CSV 测试行修正为 17 列（原多/少逗号导致列错位）。写入 WIP 分支后再以 squash merge 合并 main，保持主分支测试通过。
-- 最新全量：513 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
+- GitHub 推送需经本机系统代理（127.0.0.1:7890）；未设置 HTTP_PROXY/HTTPS_PROXY 时 git 报 Recv failure/无法连接。已用代理成功推送 513 基线（main 630ceb4）。
+- 第十八批 18.2-A：插件组错误模型（MetadataGroupError、MetadataFileError、MetadataGroupParseResult）、MetadataGroupParsingService、MetadataParser.parseGroups、CSV/JSON 分组解析隔离、MetadataValidator.validatePluginGroup/validateDshVersions；新增 MetadataGroupParsingServiceTest 8、MetadataGroupErrorTest 2；全量 **523 项全部通过**；提交 `d1e35cb`。
+- 18.2-A 修复：CsvMetadataParser 分组 lambda 本地变量改为 final；测试调用 parse→parseGroups；MetadataGroupParsingServiceTest 的 CSV fixture 列位置修正为 17 列。
+- 最新全量：523 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
 
 ### 待办/风险
 - 18.2：导入 Repository、写入服务、事务/错误明细、管理员上传接口、禁用 PUBLISHER 系统账号、ClaimSourceType.IMPORT、审核任务、MySQL 集成测试；真实 3935 数据文件仍待用户提供。
