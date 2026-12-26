@@ -1,5 +1,6 @@
 package com.risk.dshr.service;
 
+import com.risk.dshr.config.AdminBootstrapRunner;
 import com.risk.dshr.entity.SysUser;
 import com.risk.dshr.entity.enums.UserRole;
 import com.risk.dshr.entity.enums.UserStatus;
@@ -53,6 +54,8 @@ public class AdminUserService {
 
     /**
      * 创建系统账号。
+     *
+     * 系统保留账号 system-metadata-import 不允许通过管理接口创建。
      */
     @Transactional
     public AdminUserResponse createUser(
@@ -63,6 +66,8 @@ public class AdminUserService {
         Objects.requireNonNull(request, "创建账号请求不能为空");
 
         String username = normalizeUsername(request.username());
+
+        rejectReservedUsername(username);
 
         PasswordPolicy.validate(request.password());
 
@@ -102,6 +107,8 @@ public class AdminUserService {
 
     /**
      * 管理员重置指定账号的密码。
+     *
+     * 系统元数据导入账号不允许通过管理员账号管理功能重置密码。
      */
     @Transactional
     public AdminUserResponse resetPassword(
@@ -115,6 +122,8 @@ public class AdminUserService {
         PasswordPolicy.validate(request.newPassword());
 
         SysUser user = findUser(userId);
+
+        rejectReservedAccount(user);
 
         user.setPasswordHash(
                 passwordEncoder.encode(request.newPassword())
@@ -137,8 +146,9 @@ public class AdminUserService {
      * 启用或禁用账号。
      *
      * 安全约束：
-     * 1. 不允许管理员禁用自己的账号。
-     * 2. 不允许禁用最后一个 ACTIVE 管理员。
+     * 1. 不允许管理员禁用自己的账号；
+     * 2. 不允许禁用最后一个 ACTIVE 管理员；
+     * 3. 不允许修改系统元数据导入账号的状态。
      */
     @Transactional
     public AdminUserResponse updateStatus(
@@ -154,6 +164,8 @@ public class AdminUserService {
         }
 
         SysUser target = findUser(userId);
+
+        rejectReservedAccount(target);
 
         if (target.getId().equals(currentUser.userId())
                 && request.status() == UserStatus.DISABLED) {
@@ -213,6 +225,33 @@ public class AdminUserService {
                 || currentUser.userId() == null
                 || currentUser.role() != UserRole.ADMIN) {
             throw new AccessDeniedException("需要管理员权限");
+        }
+    }
+
+    /**
+     * 禁止使用系统保留用户名创建普通账号。
+     */
+    private void rejectReservedUsername(String username) {
+        if (username.equalsIgnoreCase(
+                AdminBootstrapRunner.SYSTEM_METADATA_IMPORT_USERNAME
+        )) {
+            throw new IllegalArgumentException(
+                    "该用户名为系统保留账号，不允许创建"
+            );
+        }
+    }
+
+    /**
+     * 禁止通过普通账号管理接口修改系统导入账号。
+     */
+    private void rejectReservedAccount(SysUser user) {
+        if (user.getUsername() != null
+                && user.getUsername().equalsIgnoreCase(
+                AdminBootstrapRunner.SYSTEM_METADATA_IMPORT_USERNAME
+        )) {
+            throw new IllegalStateException(
+                    "系统元数据导入账号受保护，不能通过管理员账号管理接口修改"
+            );
         }
     }
 

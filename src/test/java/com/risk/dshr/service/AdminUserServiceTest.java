@@ -1,5 +1,6 @@
 package com.risk.dshr.service;
 
+import com.risk.dshr.config.AdminBootstrapRunner;
 import com.risk.dshr.entity.SysUser;
 import com.risk.dshr.entity.enums.UserRole;
 import com.risk.dshr.entity.enums.UserStatus;
@@ -26,6 +27,9 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AdminUserServiceTest {
+
+    private static final String SYSTEM_USERNAME =
+            AdminBootstrapRunner.SYSTEM_METADATA_IMPORT_USERNAME;
 
     @Mock
     private SysUserRepository sysUserRepository;
@@ -255,7 +259,7 @@ class AdminUserServiceTest {
         when(sysUserRepository.findByRoleAndStatusForUpdate(
                 UserRole.ADMIN,
                 UserStatus.ACTIVE
-        )).thenReturn(java.util.List.of(target));
+        )).thenReturn(List.of(target));
 
         assertThrows(
                 IllegalStateException.class,
@@ -282,5 +286,90 @@ class AdminUserServiceTest {
                 passwordEncoder,
                 auditLogService
         );
+    }
+
+    /**
+     * 9. 不允许管理员创建系统保留用户名。
+     *
+     * 大小写不同也必须识别为同一保留用户名。
+     */
+    @Test
+    void shouldRejectCreatingReservedSystemUsername() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.createUser(
+                        admin,
+                        new AdminUserCreateRequest(
+                                "SYSTEM-METADATA-IMPORT",
+                                "StrongPassword!23",
+                                "Fake System Importer",
+                                UserRole.PUBLISHER
+                        )
+                )
+        );
+
+        verifyNoInteractions(
+                sysUserRepository,
+                passwordEncoder,
+                auditLogService
+        );
+    }
+
+    /**
+     * 10. 不允许管理员重置系统导入账号密码。
+     */
+    @Test
+    void shouldRejectResettingSystemMetadataAccountPassword() {
+        SysUser systemUser = user(
+                99L,
+                SYSTEM_USERNAME,
+                UserRole.PUBLISHER,
+                UserStatus.ACTIVE
+        );
+
+        when(sysUserRepository.findById(99L))
+                .thenReturn(Optional.of(systemUser));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> service.resetPassword(
+                        admin,
+                        99L,
+                        new AdminUserResetPasswordRequest(
+                                "AnotherStrong!45"
+                        )
+                )
+        );
+
+        verify(sysUserRepository, never()).save(any());
+        verifyNoInteractions(passwordEncoder, auditLogService);
+    }
+
+    /**
+     * 11. 不允许管理员禁用或修改系统导入账号状态。
+     */
+    @Test
+    void shouldRejectChangingSystemMetadataAccountStatus() {
+        SysUser systemUser = user(
+                99L,
+                SYSTEM_USERNAME,
+                UserRole.PUBLISHER,
+                UserStatus.ACTIVE
+        );
+
+        when(sysUserRepository.findById(99L))
+                .thenReturn(Optional.of(systemUser));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> service.updateStatus(
+                        admin,
+                        99L,
+                        new AdminUserStatusRequest(UserStatus.DISABLED)
+                )
+        );
+
+        verify(sysUserRepository, never()).save(any());
+        verifyNoInteractions(auditLogService);
     }
 }
