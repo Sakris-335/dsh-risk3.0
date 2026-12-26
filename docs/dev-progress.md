@@ -26,10 +26,12 @@
 - GitHub 推送需经本机系统代理（127.0.0.1:7890）；未设置 HTTP_PROXY/HTTPS_PROXY 时 git 报 Recv failure/无法连接。已用代理成功推送 513 基线（main 630ceb4）。
 - 第十八批 18.2-A：插件组错误模型（MetadataGroupError、MetadataFileError、MetadataGroupParseResult）、MetadataGroupParsingService、MetadataParser.parseGroups、CSV/JSON 分组解析隔离、MetadataValidator.validatePluginGroup/validateDshVersions；新增 MetadataGroupParsingServiceTest 8、MetadataGroupErrorTest 2；全量 **523 项全部通过**；提交 `d1e35cb`。
 - 18.2-A 修复：CsvMetadataParser 分组 lambda 本地变量改为 final；测试调用 parse→parseGroups；MetadataGroupParsingServiceTest 的 CSV fixture 列位置修正为 17 列。
-- 最新全量：523 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
+- 测试策略更新（用户要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；全量回归每 3～5 批或里程碑进行一次。
+- 第十八批 18.2-B1：ImportBatchRepository/ImportBatchDetailRepository；ClaimSourceType.IMPORT；AdminBootstrapRunner 创建禁用 PUBLISHER 系统账号 `system-metadata-import`（随机 BCrypt 密码，不覆盖既有账号）；AdminUserService 保留名保护；定向测试 AdminBootstrapRunnerTest 6 + AdminUserServiceTest 11 = 17 项通过（新增 6 项；未跑本轮全量，预计 529）；提交 `ee93e81` 并推送。
+- 最近一次全量：523 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（18.2-A）。
 
 ### 待办/风险
-- 18.2：导入 Repository、写入服务、事务/错误明细、管理员上传接口、禁用 PUBLISHER 系统账号、ClaimSourceType.IMPORT、审核任务、MySQL 集成测试；真实 3935 数据文件仍待用户提供。
+- 18.2-B2：导入 DTO、写入 Service、组级事务与错误明细持久化；18.2-B3 管理员上传 Controller；18.2-B4 MySQL 集成测试与里程碑回归。真实 3935 数据文件仍待用户提供。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效；可选 AI、Vue 前端与 E2E 待开发。
 - 管理员密码初始化/重置、audit_log、统计、导入、AI 抽取、Vue 前端与 E2E。
 - 正式数据库迁移脚本。

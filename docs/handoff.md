@@ -1,6 +1,6 @@
 # DSH 插件安装组合风险检测系统 — 开发交接
 
-更新时间：2026-12-26 21:30（Asia/Shanghai）
+更新时间：2026-12-26 21:45（Asia/Shanghai）
 
 ## 仓库与协作方式
 
@@ -13,8 +13,10 @@
 
 ## 当前状态
 
-- 最新测试基线：**523 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**
+- 上次全量回归：**523 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**；18.2-B1 专项测试 `AdminBootstrapRunnerTest` 6 + `AdminUserServiceTest` 11 = 17 项通过（新增 6 项，预计全量 529，尚未执行本轮全量）。
+- 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 最近提交（均已推送）：
+  - `ee93e81`：元数据导入 18.2-B1（ImportBatch/Detail Repository、ClaimSourceType.IMPORT、system-metadata-import 系统账号初始化与保留名校验）
   - `d1e35cb`：元数据导入 18.2-A（插件组错误模型、MetadataGroupParsingService、CSV/JSON 分组解析与校验、10 项新测试）
   - `7fb10c6`：元数据导入 18.1（ImportBatch/Detail 实体、枚举、DTO、MetadataSnapshot、CSV/JSON 解析器、MetadataValidator、20 项解析/校验测试）
   - `7fccbfc`：示例导入数据 docs/sample-data（CSV/JSON）
@@ -50,7 +52,8 @@
 - 管理员统计概览：GET /api/v1/admin/statistics/overview，JSON 汇总插件总数/已发布插件/有效版本/待审核任务/已审核声明/有效人工关系/检测历史数；仅 ADMIN。AdminStatisticsService 使用聚合查询；补 PluginRepository.countByStatus，并扩展 PluginVersion/ReviewTask/CompatibilityClaim/CompatibilityRelation Repository 统计查询。测试 7 项（AdminStatisticsServiceTest 3、AdminStatisticsControllerIntegrationTest 3、MySqlAdminStatisticsIntegrationTest 1）。
 - 管理员账号管理：AdminUserController（GET /api/v1/admin/users、POST /api/v1/admin/users、POST /{userId}/reset-password、PATCH /{userId}/status）、AdminUserService（BCrypt strength 12、密码策略、禁止禁用自身/最后一个有效管理员、账号操作写 audit_log；使用 SysUserRepository.findByRoleAndStatusForUpdate 悲观锁）；AdminBootstrapRunner 通过环境变量首次创建管理员；测试 18 项（AdminUserServiceTest 8、AdminUserControllerIntegrationTest 6、AdminBootstrapRunnerTest 3、MySqlAdminUserManagementIntegrationTest 1）。
 - 元数据导入 18.1（仅解析/校验层）：ImportBatch、ImportBatchDetail 实体；ImportBatchStatus/ImportDetailStatus/ImportFileFormat 枚举；MetadataImportBatchResponse/DetailResponse/ErrorResponse DTO；MetadataSnapshot 统一模型；CsvMetadataParser、JsonMetadataParser、MetadataValidator；测试 20 项（CsvMetadataParserTest 7、JsonMetadataParserTest 6、MetadataValidatorTest 7）。
-- 元数据导入 18.2-A（分组解析隔离）：MetadataGroupError、MetadataFileError、MetadataGroupParseResult 模型；MetadataGroupParsingService；MetadataParser.parseGroups 入口；CsvMetadataParser/JsonMetadataParser 支持文件级/插件组级错误隔离；MetadataValidator 提供 validatePluginGroup/validateDshVersions；测试 10 项（MetadataGroupParsingServiceTest 8、MetadataGroupErrorTest 2）。尚未实现 Repository、导入写入服务、事务、上传 Controller、MySQL 集成测试（留待 18.2 后续）。
+- 元数据导入 18.2-A（分组解析隔离）：MetadataGroupError、MetadataFileError、MetadataGroupParseResult 模型；MetadataGroupParsingService；MetadataParser.parseGroups 入口；CsvMetadataParser/JsonMetadataParser 支持文件级/插件组级错误隔离；MetadataValidator 提供 validatePluginGroup/validateDshVersions；测试 10 项（MetadataGroupParsingServiceTest 8、MetadataGroupErrorTest 2）。
+- 元数据导入 18.2-B1：ImportBatchRepository、ImportBatchDetailRepository；ClaimSourceType 增加 IMPORT；AdminBootstrapRunner 同时按需创建禁用 PUBLISHER 系统账号 `system-metadata-import`（随机高熵密码 BCrypt，不覆盖既有同名账号）；AdminUserService 对系统账号增加保留名保护（不能重置/启用等）；AdminBootstrapRunnerTest 6、AdminUserServiceTest 11 通过（B1 新增 6 项）。
 
 ## 当前审核模型约定
 
@@ -66,7 +69,7 @@
 
 1. 首次管理员尚未在本机数据库创建（需要通过环境变量显式初始化，方式见下）；历史测试用户密码不是 BCrypt，不能直接登录新接口。
 2. JWT 尚未带密码/会话版本号；管理员重置密码后旧 JWT 不会立即失效（需后续单独实现会话失效机制）。
-3. 元数据导入：18.2-A 仅完成分组解析/校验隔离；18.2 的写入服务、Repository、ImportBatch 持久化、禁用 PUBLISHER 系统账号、ClaimSourceType.IMPORT、审核任务、管理员上传接口和 MySQL 测试尚未实现。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
+3. 元数据导入：18.2-B1 已完成 Repository、系统导入账号与 ClaimSourceType.IMPORT；剩余 18.2-B2（DTO、写入 Service、组级事务、错误明细持久化）、18.2-B3（管理员上传 Controller）、18.2-B4（MySQL 集成测试/里程碑回归/文档）。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
 4. 待开发：可选 AI 抽取、Vue 3 前端、E2E 演示；审计已覆盖审核提交/审批/驳回/撤销关系、账号管理，其他业务操作审计可后续接入。
 5. 数据库迁移：已建立 audit_log 与 review_task 的新增字段/索引手工迁移脚本；其他表/历史库仍需完整正式迁移方案，当前多数测试依赖 ddl-auto=update。
 
@@ -89,6 +92,6 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「开发操作审计功能」**：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （已通过 GitHub 连接读取 handoff/spec；audit_log 454、并发/来源校验 460、准入过滤 468、统计 API 475、管理员账号 493、元数据解析 18.1 513、18.2-A 523 项均通过；等待 18.2 写入/接口实现）
+- **当前对话「开发操作审计功能」**：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （已通过 GitHub 连接读取 handoff/spec；audit_log 454、并发/来源校验 460、准入过滤 468、统计 API 475、管理员账号 493、元数据解析 18.1 513、18.2-A 523 项通过；18.2-B1 专项 17 项通过，等待 18.2-B2 写入服务）
 - 上一对话（上下文已满）：「继续开发安排 (1)」https://chatgpt.com/c/6b2fa4c1-2588-83e8-b5bb-5e09cf9ccaf8
 - 更早对话（已满）：「继续开发安排」https://chatgpt.com/c/6b2f8db0-8874-83e8-a25d-2444d5ee8786
