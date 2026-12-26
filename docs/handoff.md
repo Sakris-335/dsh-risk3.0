@@ -12,8 +12,9 @@
 
 ## 当前状态
 
-- 最新测试基线：**460 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**
+- 最新测试基线：**468 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**
 - 最近提交（均已推送）：
+  - `38191ee`：正式检测准入过滤（插件须 PUBLISHED、版本须 ACTIVE；声明仅 VERIFIED；人工关系仅 VERIFIED 生效）；8 项新测试
   - `5718f94`：审核并发唯一索引（V14 迁移）与人工关系 MANUAL 来源校验；6 项新测试
   - `f281417`：交接/进度文档更新至 audit 批次 454 项
   - `39f5a4e`：操作审计 audit_log 与管理员查询 API
@@ -39,31 +40,33 @@
 - 统一审核任务闭环：ReviewTask（target_type/source）、ReviewTaskService、ReviewController、发布者提交审核与管理员列表/详情/审批/驳回/关系撤销。
 - 操作审计：AuditLog、AuditLogRepository、AuditLogService（MANDATORY 事务传播）、AuditLogController、AuditLog 查询 DTO；审核提交/审批/驳回/撤销关系时写入审计；管理员分页查询（AuditLogServiceTest 4、AuditLogControllerIntegrationTest 4、MySqlAuditLogIntegrationTest 3）。
 - 并发保护与来源校验：ReviewTask 新增 MySQL 生成列 pending_target_id + 唯一索引（同目标最多一个 PENDING），Service saveAndFlush 捕获唯一键冲突；CompatibilityRelation.revoke/Service.revokeRelation 双层校验 RelationSource.MANUAL。V14 迁移脚本：`src/main/resources/db/manual/V14__review_task_pending_unique.sql`（本机已执行）；测试 6 项（ReviewTaskConcurrencyAndRelationSourceTest 4、MySqlReviewTaskConcurrencyIntegrationTest 2）。
+- 检测准入过滤：CombinationCompatibilityCheckService 现在要求所选插件版本 ACTIVE 且所属插件 PUBLISHED，否则拒绝并提示“不能参与正式组合检测”；未审核宿主声明仍按缺失处理（UNKNOWN），人工关系仅 VERIFIED 生效；buildIndex 未改。测试 8 项（CombinationCompatibilityCheckServiceTest 新增 1、MySqlDetectionAdmissionIntegrationTest 7）；既有 MySQL 组合检查测试数据已改为 PUBLISHED 插件。
 
 ## 当前审核模型约定
 
 - 规格书审核对象 `target_type`：PLUGIN / CLAIM / MANUAL_RELATION / CONSTRAINT_CONFLICT。
 - 审核任务状态：PENDING / APPROVED / REJECTED / INSUFFICIENT。
 - 本批未新增 PluginVersion/PluginDependency 审核字段；方案 B 保持现有版本/依赖状态模型。
+- 正式检测准入：插件版本 ACTIVE + 插件主体 PUBLISHED；宿主兼容声明仅 VERIFIED 参与；人工关系仅 MANUAL + VERIFIED + CONFLICT 生效；依赖仍按 PARSED 参与、解析失败进入 UNKNOWN。
 - 发布者提交仅允许本人插件/声明/关系；资源缺失或非本人→404，非 PUBLISHER→403，非法状态→400。
 - 审批与领域状态同步在同一事务：Plugin DRAFT→PENDING→PUBLISHED/REJECTED；Claim/Relation 通过既有 Service 审核/撤销。
 - CONSTRAINT_CONFLICT 尚未实现；audit_log 已实现审核相关操作审计。
 
 ## 已知问题 / 后续批次
 
-1. 未发布插件/未审核声明/关系的检测准入过滤尚未实现；现有检测服务与 buildIndex 未修改，留待专门批次并配套回归测试。
-2. 管理员密码初始化/重置未实现；历史测试用户密码不是 BCrypt，不能直接登录新接口。
-3. 待开发：统计 API、元数据导入、可选 AI 抽取、Vue 3 前端、E2E 演示；审计已覆盖审核提交/审批/驳回/撤销关系，其他业务操作审计可后续接入；审核接口还可继续收口。
-4. 数据库迁移：已建立 audit_log 与 review_task 的新增字段/索引手工迁移脚本；其他表/历史库仍需完整正式迁移方案，当前多数测试依赖 ddl-auto=update。
+1. 管理员密码初始化/重置未实现；历史测试用户密码不是 BCrypt，不能直接登录新接口。
+2. 待开发：统计 API、元数据导入、可选 AI 抽取、Vue 3 前端、E2E 演示；审计已覆盖审核提交/审批/驳回/撤销关系，其他业务操作审计可后续接入；审核接口还可继续收口。
+3. 数据库迁移：已建立 audit_log 与 review_task 的新增字段/索引手工迁移脚本；其他表/历史库仍需完整正式迁移方案，当前多数测试依赖 ddl-auto=update。
+4. 检测准入过滤已完成；测试 fixture 中的数据须使用 PUBLISHED 插件主体，否则组合检查会被拒绝。
 
-## 最近测试数量（460）
+## 最近测试数量（468）
 
-- 真实 MySQL：MySqlPersistence 3、MySqlCheckRecord 3、MySqlCombination 2、MySqlRealDataScenario 4、MySqlCheckRecordQuery 6、MySqlPublisher 8、MySqlReviewTask 8、MySqlAuditLog 3、MySqlReviewTaskConcurrency 2 = 39
+- 真实 MySQL：MySqlPersistence 3、MySqlCheckRecord 3、MySqlCombination 2、MySqlRealDataScenario 4、MySqlCheckRecordQuery 6、MySqlPublisher 8、MySqlReviewTask 8、MySqlAuditLog 3、MySqlReviewTaskConcurrency 2、MySqlDetectionAdmission 7 = 46
 - Controller/Security MockMvc：AuthController 3、CombinationCheck 9、CombinationCheckSecurity 4、CheckRecord 7、Publisher 8、Review 12、AuditLog 4 = 47
-- 其他算法/服务单元测试详见源码 `src/test/java`（含 AuditLogServiceTest 4、ReviewTaskConcurrencyAndRelationSourceTest 4）。
+- 其他算法/服务单元测试详见源码 `src/test/java`（含 AuditLogServiceTest 4、ReviewTaskConcurrencyAndRelationSourceTest 4；CombinationCompatibilityCheckServiceTest 7）。
 
 ## ChatGPT 对话记录
 
-- **当前对话「开发操作审计功能」**：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （已通过 GitHub 连接读取 handoff/spec；第十三批 audit_log 454 项通过；第十四批并发/来源校验 460 项通过；等待下一批检测准入过滤）
+- **当前对话「开发操作审计功能」**：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （已通过 GitHub 连接读取 handoff/spec；第十三批 audit_log 454 项、第十四批并发/来源校验 460 项、第十五批检测准入过滤 468 项均通过；等待下一批统计 API）
 - 上一对话（上下文已满）：「继续开发安排 (1)」https://chatgpt.com/c/6b2fa4c1-2588-83e8-b5bb-5e09cf9ccaf8
 - 更早对话（已满）：「继续开发安排」https://chatgpt.com/c/6b2f8db0-8874-83e8-a25d-2444d5ee8786
