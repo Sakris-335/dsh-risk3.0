@@ -83,7 +83,11 @@ public class CompatibilityRelation {
     @Column(name = "reviewed_at", columnDefinition = "DATETIME")
     private LocalDateTime reviewedAt;
 
-    @Column(name = "created_at", nullable = false, columnDefinition = "DATETIME")
+    @Column(
+            name = "created_at",
+            nullable = false,
+            columnDefinition = "DATETIME"
+    )
     private LocalDateTime createdAt;
 
     protected CompatibilityRelation() {
@@ -119,7 +123,10 @@ public class CompatibilityRelation {
     /**
      * 完成审核。
      */
-    public void review(RelationStatus targetStatus, SysUser reviewer) {
+    public void review(
+            RelationStatus targetStatus,
+            SysUser reviewer
+    ) {
         if (status != RelationStatus.PENDING) {
             throw new IllegalStateException(
                     "Only pending relations can be reviewed."
@@ -145,9 +152,17 @@ public class CompatibilityRelation {
     }
 
     /**
-     * 撤销已审核通过的关系。
+     * 撤销已审核通过的人工关系。
+     *
+     * 领域层同时校验来源和状态，避免其他 Service 入口绕过来源限制。
      */
     public void revoke() {
+        if (source != RelationSource.MANUAL) {
+            throw new IllegalStateException(
+                    "Only MANUAL source relations can be revoked."
+            );
+        }
+
         if (status != RelationStatus.VERIFIED) {
             throw new IllegalStateException(
                     "Only verified relations can be revoked."

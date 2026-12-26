@@ -6,6 +6,7 @@ import com.risk.dshr.entity.enums.*;
 import com.risk.dshr.repository.*;
 import com.risk.dshr.security.CurrentUser;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,9 @@ import java.util.List;
 
 @Service
 public class ReviewTaskService {
+
+    private static final String PENDING_TARGET_CONSTRAINT =
+            "uk_review_task_pending_target";
 
     private final ReviewTaskRepository reviewTaskRepository;
     private final PluginRepository pluginRepository;
@@ -51,6 +55,8 @@ public class ReviewTaskService {
      * 插件：DRAFT -> PENDING
      * 声明：只能提交 PENDING 声明
      * 人工关系：只能提交 PENDING 关系
+     *
+     * 并发安全由 review_task.pending_target_id 唯一索引最终保证。
      */
     @Transactional
     public ReviewTaskResponse submit(
@@ -62,6 +68,10 @@ public class ReviewTaskService {
 
         if (targetType == null || targetId == null) {
             throw new IllegalArgumentException("审核目标不能为空");
+        }
+
+        if (targetId <= 0) {
+            throw new IllegalArgumentException("审核目标 ID 必须大于0");
         }
 
         if (targetType == ReviewTargetType.CONSTRAINT_CONFLICT) {
@@ -76,9 +86,18 @@ public class ReviewTaskService {
             throw new IllegalArgumentException("不支持的审核目标类型");
         }
 
+        /*
+         * 第一层：业务预检查。
+         *
+         * 正常重复提交直接返回明确错误，不必等待数据库唯一索引报错。
+         * 但此查询不是并发安全保证，真正的保证由唯一索引提供。
+         */
         if (reviewTaskRepository.existsByTargetTypeAndTargetIdAndStatus(
-                targetType, targetId, ReviewTaskStatus.PENDING)) {
-            throw new IllegalArgumentException("该目标已有待审核任务");
+                targetType,
+                targetId,
+                ReviewTaskStatus.PENDING
+        )) {
+            throw duplicatePendingTaskException();
         }
 
         SysUser submitter = sysUserRepository.findById(
@@ -103,8 +122,29 @@ public class ReviewTaskService {
         task.setSubmitter(submitter);
         task.setStatus(ReviewTaskStatus.PENDING);
 
-        ReviewTask savedTask = reviewTaskRepository.save(task);
+        ReviewTask savedTask;
 
+        try {
+            /*
+             * save 后立即 flush。
+             *
+             * 唯一键冲突必须在当前业务事务内暴露，
+             * 不能等到事务提交阶段才暴露给 Controller。
+             */
+            savedTask = reviewTaskRepository.save(task);
+            reviewTaskRepository.flush();
+
+        } catch (DataIntegrityViolationException exception) {
+            if (isPendingTargetConstraintViolation(exception)) {
+                throw duplicatePendingTaskException();
+            }
+
+            throw exception;
+        }
+
+        /*
+         * 审计记录与审核任务、领域状态处于同一个事务。
+         */
         auditLogService.record(
                 currentUser,
                 "REVIEW.SUBMIT",
@@ -147,8 +187,6 @@ public class ReviewTaskService {
 
     /**
      * 审核通过。
-     *
-     * 领域状态、审核任务状态和审计记录处于同一个事务。
      */
     @Transactional
     public ReviewTaskResponse approve(
@@ -253,8 +291,6 @@ public class ReviewTaskService {
 
     /**
      * 管理员撤销人工关系。
-     *
-     * 撤销是对已审核关系的后续操作，不修改历史审核任务结果。
      */
     @Transactional
     public void revokeRelation(
@@ -268,6 +304,16 @@ public class ReviewTaskService {
                 .orElseThrow(() ->
                         new EntityNotFoundException("关系不存在")
                 );
+
+        /*
+         * 必须明确限定 MANUAL 来源。
+         * 不能仅依赖当前 RelationSource 枚举暂时只有 MANUAL。
+         */
+        if (relation.getSource() != RelationSource.MANUAL) {
+            throw new IllegalArgumentException(
+                    "只有 MANUAL 来源的人工关系才能撤销"
+            );
+        }
 
         if (relation.getStatus() != RelationStatus.VERIFIED) {
             throw new IllegalArgumentException(
@@ -287,6 +333,35 @@ public class ReviewTaskService {
                 relationId,
                 "管理员撤销已审核通过的人工关系"
         );
+    }
+
+    private IllegalArgumentException duplicatePendingTaskException() {
+        return new IllegalArgumentException(
+                "该目标已有待审核任务"
+        );
+    }
+
+    /**
+     * 只转换指定唯一索引的冲突。
+     * 其他数据完整性错误必须原样抛出，避免掩盖真正的数据库问题。
+     */
+    private boolean isPendingTargetConstraintViolation(
+            Throwable exception
+    ) {
+        Throwable current = exception;
+
+        while (current != null) {
+            String message = current.getMessage();
+
+            if (message != null
+                    && message.contains(PENDING_TARGET_CONSTRAINT)) {
+                return true;
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
     }
 
     private void submitPlugin(CurrentUser currentUser, Long pluginId) {
@@ -432,6 +507,7 @@ public class ReviewTaskService {
         if (comment == null || comment.isBlank()) {
             return null;
         }
+
         return comment.trim();
     }
 }

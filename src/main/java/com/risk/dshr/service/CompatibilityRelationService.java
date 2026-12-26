@@ -134,7 +134,7 @@ public class CompatibilityRelationService {
     }
 
     /**
-     * 管理员撤销已经审核通过的关系。
+     * 管理员撤销已经审核通过的人工关系。
      */
     @Transactional
     public CompatibilityRelation revokeRelation(
@@ -151,6 +151,17 @@ public class CompatibilityRelationService {
         }
 
         CompatibilityRelation relation = findRelation(relationId);
+
+        /*
+         * Service 层显式检查来源。
+         * 实体 revoke() 还会再次执行相同的领域约束。
+         */
+        if (relation.getSource() != RelationSource.MANUAL) {
+            throw new IllegalArgumentException(
+                    "Only MANUAL source relations can be revoked."
+            );
+        }
+
         relation.revoke();
 
         return relationRepository.save(relation);

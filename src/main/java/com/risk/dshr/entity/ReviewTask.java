@@ -10,10 +10,27 @@ import java.time.LocalDateTime;
 @Table(
         name = "review_task",
         indexes = {
-                @Index(name = "idx_review_task_status_created",
-                        columnList = "status, created_at"),
-                @Index(name = "idx_review_task_target",
-                        columnList = "target_type, target_id")
+                @Index(
+                        name = "idx_review_task_status_created",
+                        columnList = "status, created_at"
+                ),
+                @Index(
+                        name = "idx_review_task_target",
+                        columnList = "target_type, target_id"
+                ),
+                /*
+                 * MySQL 生成列：
+                 * PENDING 时等于 target_id；
+                 * 非 PENDING 时为 NULL。
+                 *
+                 * 唯一索引保证每个 target_type + target_id
+                 * 最多存在一条 PENDING 审核任务。
+                 */
+                @Index(
+                        name = "uk_review_task_pending_target",
+                        columnList = "target_type, pending_target_id",
+                        unique = true
+                )
         }
 )
 public class ReviewTask {
@@ -28,6 +45,26 @@ public class ReviewTask {
 
     @Column(name = "target_id", nullable = false)
     private Long targetId;
+
+    /**
+     * 由 MySQL 根据 status 和 target_id 自动计算。
+     *
+     * 不允许通过 JPA 插入或更新该字段。
+     */
+    @Column(
+            name = "pending_target_id",
+            insertable = false,
+            updatable = false,
+            columnDefinition = """
+                    BIGINT GENERATED ALWAYS AS (
+                        CASE
+                            WHEN status = 'PENDING' THEN target_id
+                            ELSE NULL
+                        END
+                    ) STORED
+                    """
+    )
+    private Long pendingTargetId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "submitter_id", nullable = false)
@@ -55,6 +92,7 @@ public class ReviewTask {
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }
+
         if (status == null) {
             status = ReviewTaskStatus.PENDING;
         }
@@ -78,6 +116,10 @@ public class ReviewTask {
 
     public void setTargetId(Long targetId) {
         this.targetId = targetId;
+    }
+
+    public Long getPendingTargetId() {
+        return pendingTargetId;
     }
 
     public SysUser getSubmitter() {
