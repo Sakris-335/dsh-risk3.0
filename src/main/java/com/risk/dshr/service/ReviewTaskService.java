@@ -1,0 +1,402 @@
+package com.risk.dshr.service;
+
+import com.risk.dshr.dto.response.ReviewTaskResponse;
+import com.risk.dshr.entity.*;
+import com.risk.dshr.entity.enums.*;
+import com.risk.dshr.repository.*;
+import com.risk.dshr.security.CurrentUser;
+import jakarta.persistence.EntityNotFoundException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class ReviewTaskService {
+
+    private final ReviewTaskRepository reviewTaskRepository;
+    private final PluginRepository pluginRepository;
+    private final CompatibilityClaimRepository claimRepository;
+    private final CompatibilityRelationRepository relationRepository;
+    private final SysUserRepository sysUserRepository;
+    private final CompatibilityClaimService claimService;
+    private final CompatibilityRelationService relationService;
+
+    public ReviewTaskService(
+            ReviewTaskRepository reviewTaskRepository,
+            PluginRepository pluginRepository,
+            CompatibilityClaimRepository claimRepository,
+            CompatibilityRelationRepository relationRepository,
+            SysUserRepository sysUserRepository,
+            CompatibilityClaimService claimService,
+            CompatibilityRelationService relationService
+    ) {
+        this.reviewTaskRepository = reviewTaskRepository;
+        this.pluginRepository = pluginRepository;
+        this.claimRepository = claimRepository;
+        this.relationRepository = relationRepository;
+        this.sysUserRepository = sysUserRepository;
+        this.claimService = claimService;
+        this.relationService = relationService;
+    }
+
+    /**
+     * 发布者提交审核。
+     *
+     * 插件：DRAFT -> PENDING
+     * 声明：只能提交 PENDING 声明
+     * 人工关系：只能提交 PENDING 关系
+     */
+    @Transactional
+    public ReviewTaskResponse submit(
+            CurrentUser currentUser,
+            ReviewTargetType targetType,
+            Long targetId
+    ) {
+        requirePublisher(currentUser);
+
+        if (targetType == null || targetId == null) {
+            throw new IllegalArgumentException("审核目标不能为空");
+        }
+
+        if (targetType == ReviewTargetType.CONSTRAINT_CONFLICT) {
+            throw new IllegalArgumentException(
+                    "当前版本暂不支持冲突候选审核"
+            );
+        }
+
+        if (targetType != ReviewTargetType.PLUGIN
+                && targetType != ReviewTargetType.CLAIM
+                && targetType != ReviewTargetType.MANUAL_RELATION) {
+            throw new IllegalArgumentException("不支持的审核目标类型");
+        }
+
+        if (reviewTaskRepository.existsByTargetTypeAndTargetIdAndStatus(
+                targetType, targetId, ReviewTaskStatus.PENDING)) {
+            throw new IllegalArgumentException("该目标已有待审核任务");
+        }
+
+        SysUser submitter = sysUserRepository.findById(
+                currentUser.userId()
+        ).orElseThrow(() ->
+                new EntityNotFoundException("提交用户不存在")
+        );
+
+        switch (targetType) {
+            case PLUGIN -> submitPlugin(currentUser, targetId);
+            case CLAIM -> validateClaimOwner(currentUser, targetId);
+            case MANUAL_RELATION ->
+                    validateRelationOwner(currentUser, targetId);
+            default -> throw new IllegalArgumentException(
+                    "不支持的审核目标类型"
+            );
+        }
+
+        ReviewTask task = new ReviewTask();
+        task.setTargetType(targetType);
+        task.setTargetId(targetId);
+        task.setSubmitter(submitter);
+        task.setStatus(ReviewTaskStatus.PENDING);
+
+        return ReviewTaskResponse.from(
+                reviewTaskRepository.save(task)
+        );
+    }
+
+    /**
+     * 管理员查询所有待审核任务。
+     */
+    @Transactional(readOnly = true)
+    public List<ReviewTaskResponse> findPending(CurrentUser currentUser) {
+        requireAdmin(currentUser);
+
+        return reviewTaskRepository
+                .findByStatusOrderByCreatedAtAsc(
+                        ReviewTaskStatus.PENDING
+                )
+                .stream()
+                .map(ReviewTaskResponse::from)
+                .toList();
+    }
+
+    /**
+     * 管理员查看审核任务详情。
+     */
+    @Transactional(readOnly = true)
+    public ReviewTaskResponse findById(
+            CurrentUser currentUser,
+            Long taskId
+    ) {
+        requireAdmin(currentUser);
+
+        return ReviewTaskResponse.from(findTask(taskId));
+    }
+
+    /**
+     * 审核通过。
+     *
+     * 领域状态和审核任务状态处于同一个事务。
+     */
+    @Transactional
+    public ReviewTaskResponse approve(
+            CurrentUser currentUser,
+            Long taskId,
+            String comment
+    ) {
+        requireAdmin(currentUser);
+
+        ReviewTask task = findPendingTask(taskId);
+        SysUser reviewer = findReviewer(currentUser);
+
+        switch (task.getTargetType()) {
+            case PLUGIN -> approvePlugin(task.getTargetId());
+
+            case CLAIM -> claimService.reviewClaim(
+                    currentUser.userId(),
+                    task.getTargetId(),
+                    ClaimReviewStatus.VERIFIED
+            );
+
+            case MANUAL_RELATION -> relationService.reviewRelation(
+                    currentUser.userId(),
+                    task.getTargetId(),
+                    RelationStatus.VERIFIED
+            );
+
+            default -> throw new IllegalArgumentException(
+                    "当前审核任务类型暂不支持审批"
+            );
+        }
+
+        task.setStatus(ReviewTaskStatus.APPROVED);
+        task.setReviewer(reviewer);
+        task.setReviewedAt(LocalDateTime.now());
+        task.setComment(normalizeComment(comment));
+
+        return ReviewTaskResponse.from(
+                reviewTaskRepository.save(task)
+        );
+    }
+
+    /**
+     * 管理员驳回。
+     */
+    @Transactional
+    public ReviewTaskResponse reject(
+            CurrentUser currentUser,
+            Long taskId,
+            String comment
+    ) {
+        requireAdmin(currentUser);
+
+        ReviewTask task = findPendingTask(taskId);
+        SysUser reviewer = findReviewer(currentUser);
+
+        switch (task.getTargetType()) {
+            case PLUGIN -> rejectPlugin(task.getTargetId());
+
+            case CLAIM -> claimService.reviewClaim(
+                    currentUser.userId(),
+                    task.getTargetId(),
+                    ClaimReviewStatus.REJECTED
+            );
+
+            case MANUAL_RELATION -> relationService.reviewRelation(
+                    currentUser.userId(),
+                    task.getTargetId(),
+                    RelationStatus.REJECTED
+            );
+
+            default -> throw new IllegalArgumentException(
+                    "当前审核任务类型暂不支持驳回"
+            );
+        }
+
+        task.setStatus(ReviewTaskStatus.REJECTED);
+        task.setReviewer(reviewer);
+        task.setReviewedAt(LocalDateTime.now());
+        task.setComment(normalizeComment(comment));
+
+        return ReviewTaskResponse.from(
+                reviewTaskRepository.save(task)
+        );
+    }
+
+    /**
+     * 管理员撤销人工关系。
+     *
+     * 撤销是对已审核关系的后续操作，不修改历史审核任务结果。
+     */
+    @Transactional
+    public void revokeRelation(
+            CurrentUser currentUser,
+            Long relationId
+    ) {
+        requireAdmin(currentUser);
+
+        CompatibilityRelation relation = relationRepository
+                .findById(relationId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("关系不存在")
+                );
+
+        if (relation.getStatus() != RelationStatus.VERIFIED) {
+            throw new IllegalArgumentException(
+                    "只有已审核通过的关系才能撤销"
+            );
+        }
+
+        relationService.revokeRelation(
+                currentUser.userId(),
+                relationId
+        );
+    }
+
+    private void submitPlugin(CurrentUser currentUser, Long pluginId) {
+        Plugin plugin = pluginRepository.findById(pluginId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("插件不存在")
+                );
+
+        if (plugin.getPublisher() == null
+                || !currentUser.userId().equals(
+                        plugin.getPublisher().getId())) {
+            throw new EntityNotFoundException("插件不存在");
+        }
+
+        if (plugin.getStatus() != PluginStatus.DRAFT) {
+            throw new IllegalArgumentException(
+                    "只有 DRAFT 状态的插件才能提交审核"
+            );
+        }
+
+        plugin.setStatus(PluginStatus.PENDING);
+        pluginRepository.save(plugin);
+    }
+
+    private void validateClaimOwner(
+            CurrentUser currentUser,
+            Long claimId
+    ) {
+        CompatibilityClaim claim = claimRepository.findById(claimId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("兼容性声明不存在")
+                );
+
+        if (claim.getCreatedBy() == null
+                || !currentUser.userId().equals(
+                        claim.getCreatedBy().getId())) {
+            throw new EntityNotFoundException("兼容性声明不存在");
+        }
+
+        if (claim.getReviewStatus() != ClaimReviewStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "只有 PENDING 状态的声明才能提交审核"
+            );
+        }
+    }
+
+    private void validateRelationOwner(
+            CurrentUser currentUser,
+            Long relationId
+    ) {
+        CompatibilityRelation relation = relationRepository
+                .findById(relationId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("关系不存在")
+                );
+
+        if (relation.getCreatedBy() == null
+                || !currentUser.userId().equals(
+                        relation.getCreatedBy().getId())) {
+            throw new EntityNotFoundException("关系不存在");
+        }
+
+        if (relation.getStatus() != RelationStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "只有 PENDING 状态的关系才能提交审核"
+            );
+        }
+    }
+
+    private void approvePlugin(Long pluginId) {
+        Plugin plugin = pluginRepository.findById(pluginId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("插件不存在")
+                );
+
+        if (plugin.getStatus() != PluginStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "插件当前状态不是 PENDING"
+            );
+        }
+
+        plugin.setStatus(PluginStatus.PUBLISHED);
+        pluginRepository.save(plugin);
+    }
+
+    private void rejectPlugin(Long pluginId) {
+        Plugin plugin = pluginRepository.findById(pluginId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("插件不存在")
+                );
+
+        if (plugin.getStatus() != PluginStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "插件当前状态不是 PENDING"
+            );
+        }
+
+        plugin.setStatus(PluginStatus.REJECTED);
+        pluginRepository.save(plugin);
+    }
+
+    private ReviewTask findTask(Long taskId) {
+        return reviewTaskRepository.findById(taskId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("审核任务不存在")
+                );
+    }
+
+    private ReviewTask findPendingTask(Long taskId) {
+        ReviewTask task = findTask(taskId);
+
+        if (task.getStatus() != ReviewTaskStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "审核任务不是待审核状态"
+            );
+        }
+
+        return task;
+    }
+
+    private SysUser findReviewer(CurrentUser currentUser) {
+        return sysUserRepository.findById(currentUser.userId())
+                .orElseThrow(() ->
+                        new EntityNotFoundException("审核用户不存在")
+                );
+    }
+
+    private void requirePublisher(CurrentUser currentUser) {
+        if (currentUser == null
+                || currentUser.role() != UserRole.PUBLISHER) {
+            throw new AccessDeniedException("需要发布者权限");
+        }
+    }
+
+    private void requireAdmin(CurrentUser currentUser) {
+        if (currentUser == null
+                || currentUser.role() != UserRole.ADMIN) {
+            throw new AccessDeniedException("需要管理员权限");
+        }
+    }
+
+    private String normalizeComment(String comment) {
+        if (comment == null || comment.isBlank()) {
+            return null;
+        }
+        return comment.trim();
+    }
+}
