@@ -29,10 +29,11 @@
 - 测试策略更新（用户要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；全量回归每 3～5 批或里程碑进行一次。
 - 第十八批 18.2-B1：ImportBatchRepository/ImportBatchDetailRepository；ClaimSourceType.IMPORT；AdminBootstrapRunner 创建禁用 PUBLISHER 系统账号 `system-metadata-import`（随机 BCrypt 密码，不覆盖既有账号）；AdminUserService 保留名保护；定向测试 AdminBootstrapRunnerTest 6 + AdminUserServiceTest 11 = 17 项通过（新增 6 项；未跑本轮全量，预计 529）；提交 `ee93e81` 并推送。
 - 第十八批 18.2-B2：ImportBatch 增加 file_sha256 唯一约束；MetadataImportRequest；MetadataImportPersistenceService、MetadataImportGroupWriter、MetadataImportService（解析结果→批次/明细/错误、插件组独立事务、插件/版本/依赖/声明/审核任务写入）；V15 手工迁移脚本；本批无新增测试，test-compile 通过；提交 `e680412`。
-- 最近一次全量：523 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（18.2-A）。
+- 第十八批 18.2-B3：MetadataImportMultipartConfig、MetadataImportController（POST /api/v1/admin/metadata-imports，空文件/文件名/大小/UTF-8/扩展名与内容识别、ADMIN 权限由安全配置保证）；本批无新增测试。机械修复：Boot 4.2.1 中 MultipartConfigFactory 移到 org.springframework.boot.servlet；Controller 错误响应改用 new ApiResponse<>(code,message,null) 以匹配泛型（ApiResponse.error 返回 Void）。全量回归 **529 项通过**；提交 `27a2f6c` 并推送。
+- 最近一次全量：529 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（B1-B3 后的里程碑回归）。
 
 ### 待办/风险
-- 18.2-B3 管理员上传 Controller；18.2-B4 MySQL 集成测试与里程碑回归。真实 3935 数据文件仍待用户提供。
+- 18.2-B4 关键 MySQL 导入验证/里程碑回归/文档；另考虑导入批次查询、明细分页、错误明细下载接口。真实 3935 数据文件仍待用户提供。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效；可选 AI、Vue 前端与 E2E 待开发。
 - 管理员密码初始化/重置、audit_log、统计、导入、AI 抽取、Vue 前端与 E2E。
 - 正式数据库迁移脚本。
