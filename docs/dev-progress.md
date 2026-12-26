@@ -18,9 +18,11 @@
 - 数据库变更：本机 MySQL 已执行 V14 迁移；迁移前发现并清理了并发测试失败时留下的两条重复 PENDING 任务（id 44/45，目标 PLUGIN/5674890711293840522）。
 - 第十五批：正式检测准入过滤（插件主体须 PUBLISHED、插件版本须 ACTIVE；未审核声明按缺失→UNKNOWN；人工关系仅 VERIFIED 生效）；新增 MySqlDetectionAdmissionIntegrationTest 7 项、CombinationCompatibilityCheckServiceTest 新增 1 项；既有 MySQL 组合测试 fixture 改为 PUBLISHED；全量 **468 项全部通过**；提交 `38191ee` 并推送。
 - 第十六批：管理员统计概览 API `GET /api/v1/admin/statistics/overview`（插件总数/已发布插件/有效版本/待审核任务/已审核声明/有效人工关系/检测历史）；扩展 4 个 Repository 统计方法并补 PluginRepository.countByStatus；新增 AdminStatisticsServiceTest 3、AdminStatisticsControllerIntegrationTest 3、MySqlAdminStatisticsIntegrationTest 1；全量 **475 项全部通过**；提交 `42a6723` 并推送。
-- 最新全量：475 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
+- 第十七批：管理员账号管理（列表/创建/重置密码/启停）与首次管理员环境变量初始化；PasswordPolicy；账号操作审计；SysUserRepository 悲观锁查询；新增 AdminUserServiceTest 8、AdminBootstrapRunnerTest 3、AdminUserControllerIntegrationTest 6、MySqlAdminUserManagementIntegrationTest 1；全量 **493 项全部通过**；提交 `d64217f` 并推送。
+- 机械修复：AdminUserService 改为使用 findByRoleAndStatusForUpdate 的并发保护；AdminUserServiceTest 对应 mock 更新；AdminBootstrapRunnerTest 的 MockEnvironment 包名修正（spring-test）并把 BCryptPasswordEncoder 改为 spy 以支持 verifyNoInteractions。
+- 最新全量：493 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
 
 ### 待办/风险
-- 管理员密码初始化/重置（下一批）；元数据导入、可选 AI、Vue 前端与 E2E。
+- 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效；元数据导入、可选 AI、Vue 前端与 E2E 待开发。
 - 管理员密码初始化/重置、audit_log、统计、导入、AI 抽取、Vue 前端与 E2E。
 - 正式数据库迁移脚本。
