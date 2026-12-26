@@ -9,6 +9,12 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "metadata_import_batch",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_metadata_import_file_sha256",
+                        columnNames = "file_sha256"
+                )
+        },
         indexes = {
                 @Index(
                         name = "idx_metadata_import_created",
@@ -17,10 +23,6 @@ import java.time.LocalDateTime;
                 @Index(
                         name = "idx_metadata_import_status",
                         columnList = "status"
-                ),
-                @Index(
-                        name = "idx_metadata_import_sha256",
-                        columnList = "file_sha256"
                 )
         }
 )
