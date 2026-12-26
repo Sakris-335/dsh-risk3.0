@@ -17,9 +17,10 @@
 - 第十四批：ReviewTask 并发唯一索引（MySQL 生成列 + 唯一索引，迁移脚本 `src/main/resources/db/manual/V14__review_task_pending_unique.sql`）、CompatibilityRelation/Service 的 MANUAL 来源撤销校验；新增 ReviewTaskConcurrencyAndRelationSourceTest 4、MySqlReviewTaskConcurrencyIntegrationTest 2；全量 **460 项全部通过**；提交 `5718f94` 并推送。
 - 数据库变更：本机 MySQL 已执行 V14 迁移；迁移前发现并清理了并发测试失败时留下的两条重复 PENDING 任务（id 44/45，目标 PLUGIN/5674890711293840522）。
 - 第十五批：正式检测准入过滤（插件主体须 PUBLISHED、插件版本须 ACTIVE；未审核声明按缺失→UNKNOWN；人工关系仅 VERIFIED 生效）；新增 MySqlDetectionAdmissionIntegrationTest 7 项、CombinationCompatibilityCheckServiceTest 新增 1 项；既有 MySQL 组合测试 fixture 改为 PUBLISHED；全量 **468 项全部通过**；提交 `38191ee` 并推送。
-- 最新全量：468 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
+- 第十六批：管理员统计概览 API `GET /api/v1/admin/statistics/overview`（插件总数/已发布插件/有效版本/待审核任务/已审核声明/有效人工关系/检测历史）；扩展 4 个 Repository 统计方法并补 PluginRepository.countByStatus；新增 AdminStatisticsServiceTest 3、AdminStatisticsControllerIntegrationTest 3、MySqlAdminStatisticsIntegrationTest 1；全量 **475 项全部通过**；提交 `42a6723` 并推送。
+- 最新全量：475 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
 
 ### 待办/风险
-- 管理员密码初始化/重置；统计 API（下一批）；元数据导入、可选 AI、Vue 前端与 E2E。
+- 管理员密码初始化/重置（下一批）；元数据导入、可选 AI、Vue 前端与 E2E。
 - 管理员密码初始化/重置、audit_log、统计、导入、AI 抽取、Vue 前端与 E2E。
 - 正式数据库迁移脚本。
