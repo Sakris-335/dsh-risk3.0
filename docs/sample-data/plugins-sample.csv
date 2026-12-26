@@ -1,0 +1,6 @@
+﻿name,authorPrefix,packageName,repoUrl,summary,description,publisher,version,packageVersion,releaseNotes,releaseDate,sourceUrl,dependencyName,rawConstraint,hostVersion,supportStatus,evidenceUrl
+PluginA,alice,dsh-plugin-a,https://github.com/alice/dsh-plugin-a,示例插件 A,,,1.0.0,1.0.0,,2026-10-01,,core,>=2.0.0 <3.0.0 || >=4.0.0 <5.0.0,1.0.0,SUPPORTED,
+PluginA,alice,dsh-plugin-a,https://github.com/alice/dsh-plugin-a,示例插件 A,,,1.0.0,1.0.0,,2026-10-01,,core,>=2.0.0 <3.0.0 || >=4.0.0 <5.0.0,1.1.0,SUPPORTED,
+PluginB,alice,dsh-plugin-b,https://github.com/alice/dsh-plugin-b,示例插件 B,,,1.0.0,1.0.0,,2026-10-02,,core,>=2.5.0 <4.0.0,1.0.0,SUPPORTED,
+PluginC,bob,dsh-plugin-c,https://github.com/bob/dsh-plugin-c,示例插件 C,,,1.0.0,1.0.0,,2026-10-03,,core,>=4.5.0 <6.0.0,1.0.0,SUPPORTED,
+PluginE,alice,dsh-plugin-e,https://github.com/alice/dsh-plugin-e,示例插件 E,,,1.0.0,1.0.0,,2026-10-05,,legacy-lib,latest,1.0.0,SUPPORTED,

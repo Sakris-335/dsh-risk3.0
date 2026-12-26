@@ -1,0 +1,144 @@
+{
+  "datasetVersion": "sample-2026-10",
+  "dshVersions": [
+    { "version": "1.0.0", "channel": "STABLE", "releaseDate": "2026-10-01", "sourceUrl": "https://example.com/dsh/releases/1.0.0" },
+    { "version": "1.1.0", "channel": "STABLE", "releaseDate": "2026-10-20", "sourceUrl": "https://example.com/dsh/releases/1.1.0" },
+    { "version": "1.2.0-beta.1", "channel": "PRERELEASE", "releaseDate": "2026-10-25" }
+  ],
+  "plugins": [
+    {
+      "name": "PluginA",
+      "authorPrefix": "alice",
+      "packageName": "dsh-plugin-a",
+      "repoUrl": "https://github.com/alice/dsh-plugin-a",
+      "summary": "示例插件 A：对 core 声明析取版本约束",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "packageVersion": "1.0.0",
+          "releaseDate": "2026-10-01",
+          "dependencies": [
+            { "name": "core", "constraint": ">=2.0.0 <3.0.0 || >=4.0.0 <5.0.0", "evidenceUrl": "https://github.com/alice/dsh-plugin-a#dependencies" }
+          ],
+          "claims": [ { "dshVersion": "1.0.0", "supportStatus": "SUPPORTED" }, { "dshVersion": "1.1.0", "supportStatus": "SUPPORTED" } ]
+        }
+      ]
+    },
+    {
+      "name": "PluginB",
+      "authorPrefix": "alice",
+      "packageName": "dsh-plugin-b",
+      "repoUrl": "https://github.com/alice/dsh-plugin-b",
+      "summary": "示例插件 B：对 core 声明 >=2.5.0 <4.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "packageVersion": "1.0.0",
+          "releaseDate": "2026-10-02",
+          "dependencies": [ { "name": "core", "constraint": ">=2.5.0 <4.0.0" } ],
+          "claims": [ { "dshVersion": "1.0.0", "supportStatus": "SUPPORTED" }, { "dshVersion": "1.1.0", "supportStatus": "SUPPORTED" } ]
+        }
+      ]
+    },
+    {
+      "name": "PluginC",
+      "authorPrefix": "bob",
+      "packageName": "dsh-plugin-c",
+      "repoUrl": "https://github.com/bob/dsh-plugin-c",
+      "summary": "示例插件 C：对 core 声明 >=4.5.0 <6.0.0，与 B 构成 MUS",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "packageVersion": "1.0.0",
+          "releaseDate": "2026-10-03",
+          "dependencies": [ { "name": "core", "constraint": ">=4.5.0 <6.0.0" } ],
+          "claims": [ { "dshVersion": "1.0.0", "supportStatus": "SUPPORTED" }, { "dshVersion": "1.1.0", "supportStatus": "SUPPORTED" } ]
+        }
+      ]
+    },
+    {
+      "name": "PluginD",
+      "authorPrefix": "bob",
+      "packageName": "dsh-plugin-d",
+      "repoUrl": "https://github.com/bob/dsh-plugin-d",
+      "summary": "示例插件 D：覆盖精确版本、通配、^、~ 与预发布边界",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "packageVersion": "1.0.0",
+          "releaseDate": "2026-10-04",
+          "dependencies": [
+            { "name": "sdk", "constraint": "1.2.3" },
+            { "name": "ui-kit", "constraint": "1.x" },
+            { "name": "http-client", "constraint": "^4.0.0" },
+            { "name": "logger", "constraint": "~1.4.2" },
+            { "name": "preview-lib", "constraint": ">=1.0.0-beta.1 <1.0.0" }
+          ],
+          "claims": [ { "dshVersion": "1.0.0", "supportStatus": "SUPPORTED" }, { "dshVersion": "1.1.0", "supportStatus": "UNSUPPORTED", "evidenceUrl": "https://github.com/bob/dsh-plugin-d/issues/12" } ]
+        },
+        {
+          "version": "2.0.0",
+          "packageVersion": "2.0.0",
+          "releaseDate": "2026-10-15",
+          "releaseNotes": "升级 http-client 与 preview-lib 约束",
+          "dependencies": [
+            { "name": "http-client", "constraint": "4.5.0 - 5.0.0" },
+            { "name": "preview-lib", "constraint": ">=1.0.0-beta.1 <1.0.0" }
+          ],
+          "claims": [ { "dshVersion": "1.1.0", "supportStatus": "SUPPORTED" } ]
+        }
+      ]
+    },
+    {
+      "name": "PluginE",
+      "authorPrefix": "alice",
+      "packageName": "dsh-plugin-e",
+      "repoUrl": "https://github.com/alice/dsh-plugin-e",
+      "summary": "示例插件 E：包含无法解析的版本表达式与缺失表达式",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "packageVersion": "1.0.0",
+          "releaseDate": "2026-10-05",
+          "dependencies": [
+            { "name": "legacy-lib", "constraint": "latest" },
+            { "name": "core", "constraint": ">=5.0.0 <7.0.0" }
+          ],
+          "claims": [ { "dshVersion": "1.0.0", "supportStatus": "SUPPORTED" } ]
+        }
+      ]
+    },
+    {
+      "name": "formatter",
+      "authorPrefix": "alice",
+      "packageName": "dsh-formatter-alice",
+      "repoUrl": "https://github.com/alice/dsh-formatter",
+      "summary": "同名插件示例（alice）",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "packageVersion": "1.0.0",
+          "releaseDate": "2026-10-06",
+          "dependencies": [ { "name": "core", "constraint": ">=2.0.0 <3.0.0" } ],
+          "claims": [ { "dshVersion": "1.0.0", "supportStatus": "SUPPORTED" } ]
+        }
+      ]
+    },
+    {
+      "name": "formatter",
+      "authorPrefix": "bob",
+      "packageName": "dsh-formatter-bob",
+      "repoUrl": "https://github.com/bob/dsh-formatter",
+      "summary": "同名插件示例（bob）：仅名称相同、仓库不同",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "packageVersion": "1.0.0",
+          "releaseDate": "2026-10-06",
+          "dependencies": [ { "name": "core", "constraint": ">=4.0.0 <5.0.0" } ],
+          "claims": [ { "dshVersion": "1.0.0", "supportStatus": "SUPPORTED" } ]
+        }
+      ]
+    }
+  ]
+}
