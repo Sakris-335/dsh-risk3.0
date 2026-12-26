@@ -20,9 +20,13 @@
 - 第十六批：管理员统计概览 API `GET /api/v1/admin/statistics/overview`（插件总数/已发布插件/有效版本/待审核任务/已审核声明/有效人工关系/检测历史）；扩展 4 个 Repository 统计方法并补 PluginRepository.countByStatus；新增 AdminStatisticsServiceTest 3、AdminStatisticsControllerIntegrationTest 3、MySqlAdminStatisticsIntegrationTest 1；全量 **475 项全部通过**；提交 `42a6723` 并推送。
 - 第十七批：管理员账号管理（列表/创建/重置密码/启停）与首次管理员环境变量初始化；PasswordPolicy；账号操作审计；SysUserRepository 悲观锁查询；新增 AdminUserServiceTest 8、AdminBootstrapRunnerTest 3、AdminUserControllerIntegrationTest 6、MySqlAdminUserManagementIntegrationTest 1；全量 **493 项全部通过**；提交 `d64217f` 并推送。
 - 机械修复：AdminUserService 改为使用 findByRoleAndStatusForUpdate 的并发保护；AdminUserServiceTest 对应 mock 更新；AdminBootstrapRunnerTest 的 MockEnvironment 包名修正（spring-test）并把 BCryptPasswordEncoder 改为 spy 以支持 verifyNoInteractions。
-- 最新全量：493 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
+- 示例导入数据：旧项目 DSH-risk2.0 的 plugins-sample.csv/json 已复制到 docs/sample-data 并推送（commit `7fccbfc`）；本机未找到真实 3935 条快照。
+- 第十八批 18.1：元数据导入解析/校验层（ImportBatch/ImportBatchDetail 实体、3 个导入枚举、3 个 DTO、MetadataSnapshot、CsvMetadataParser、JsonMetadataParser、MetadataValidator）；新增 CsvMetadataParserTest 7、JsonMetadataParserTest 6、MetadataValidatorTest 7，共 20 项；全量 **513 项全部通过**；提交 `7fb10c6` 并推送。
+- 18.1 修复：MetadataValidator 的 SEMVER_REGEX 双重转义导致 1.0.0 被判非法，已修正为正则转义；三个 CSV 测试行修正为 17 列（原多/少逗号导致列错位）。写入 WIP 分支后再以 squash merge 合并 main，保持主分支测试通过。
+- 最新全量：513 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS。
 
 ### 待办/风险
-- 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效；元数据导入、可选 AI、Vue 前端与 E2E 待开发。
+- 18.2：导入 Repository、写入服务、事务/错误明细、管理员上传接口、禁用 PUBLISHER 系统账号、ClaimSourceType.IMPORT、审核任务、MySQL 集成测试；真实 3935 数据文件仍待用户提供。
+- 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效；可选 AI、Vue 前端与 E2E 待开发。
 - 管理员密码初始化/重置、audit_log、统计、导入、AI 抽取、Vue 前端与 E2E。
 - 正式数据库迁移脚本。
