@@ -10,6 +10,7 @@ import com.risk.dshr.entity.enums.CheckVerdict;
 import com.risk.dshr.entity.enums.ClaimReviewStatus;
 import com.risk.dshr.entity.enums.ClaimSupportStatus;
 import com.risk.dshr.entity.enums.DshVersionStatus;
+import com.risk.dshr.entity.enums.PluginStatus;
 import com.risk.dshr.entity.enums.PluginVersionStatus;
 import com.risk.dshr.entity.enums.RelationStatus;
 import com.risk.dshr.entity.enums.RelationType;
@@ -118,6 +119,7 @@ class CombinationCompatibilityCheckServiceTest {
 
         when(plugin.getId()).thenReturn(200L);
         when(plugin.getName()).thenReturn("test-plugin");
+        when(plugin.getStatus()).thenReturn(PluginStatus.PUBLISHED);
 
         when(savedRecord.getId()).thenReturn(999L);
 
@@ -381,5 +383,32 @@ class CombinationCompatibilityCheckServiceTest {
                         )
                 )
         );
+    }
+
+    @Test
+    void shouldRejectPluginWhenParentPluginIsNotPublished() {
+        when(plugin.getStatus()).thenReturn(PluginStatus.PENDING);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.checkAndSave(
+                        new CombinationCheckRequest(
+                                1L,
+                                10L,
+                                List.of(100L)
+                        )
+                )
+        );
+
+        assertEquals(
+                "插件主体 200 未处于 PUBLISHED 状态，不能参与正式组合检测",
+                exception.getMessage()
+        );
+
+        verify(dependencyConstraintService, org.mockito.Mockito.never())
+                .buildIndex(any());
+
+        verify(checkRecordService, org.mockito.Mockito.never())
+                .saveCheckRecord(any());
     }
 }

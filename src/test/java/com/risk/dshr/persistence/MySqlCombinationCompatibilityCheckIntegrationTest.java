@@ -352,7 +352,7 @@ class MySqlCombinationCompatibilityCheckIntegrationTest {
                 "https://example.com/plugin/" + suffix,
                 "MySQL Combination Integration Test Plugin",
                 "用于组合检查真实 MySQL 集成测试",
-                firstEnumValue(PluginStatus.class)
+                PluginStatus.PUBLISHED
         );
 
         plugin.setPublisher(user);

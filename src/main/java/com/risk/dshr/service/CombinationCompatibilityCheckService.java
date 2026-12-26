@@ -6,12 +6,14 @@ import tools.jackson.databind.ObjectMapper;
 import com.risk.dshr.entity.CheckRecord;
 import com.risk.dshr.entity.CompatibilityClaim;
 import com.risk.dshr.entity.DshVersion;
+import com.risk.dshr.entity.Plugin;
 import com.risk.dshr.entity.PluginVersion;
 import com.risk.dshr.entity.SysUser;
 import com.risk.dshr.entity.enums.CheckVerdict;
 import com.risk.dshr.entity.enums.ClaimSupportStatus;
 import com.risk.dshr.entity.enums.FindingSeverity;
 import com.risk.dshr.entity.enums.FindingType;
+import com.risk.dshr.entity.enums.PluginStatus;
 import com.risk.dshr.entity.enums.RelationStatus;
 import com.risk.dshr.entity.enums.RelationType;
 import com.risk.dshr.repository.CompatibilityRelationRepository;
@@ -151,10 +153,19 @@ public class CombinationCompatibilityCheckService {
                 );
             }
 
-            if (pluginVersion.getPlugin() == null) {
+            Plugin plugin = pluginVersion.getPlugin();
+
+            if (plugin == null) {
                 throw new IllegalArgumentException(
                         "插件版本 " + pluginVersionId
                                 + " 未关联插件主体"
+                );
+            }
+
+            if (plugin.getStatus() != PluginStatus.PUBLISHED) {
+                throw new IllegalArgumentException(
+                        "插件主体 " + plugin.getId()
+                                + " 未处于 PUBLISHED 状态，不能参与正式组合检测"
                 );
             }
         }
