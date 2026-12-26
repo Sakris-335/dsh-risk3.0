@@ -23,6 +23,7 @@ public class ReviewTaskService {
     private final SysUserRepository sysUserRepository;
     private final CompatibilityClaimService claimService;
     private final CompatibilityRelationService relationService;
+    private final AuditLogService auditLogService;
 
     public ReviewTaskService(
             ReviewTaskRepository reviewTaskRepository,
@@ -31,7 +32,8 @@ public class ReviewTaskService {
             CompatibilityRelationRepository relationRepository,
             SysUserRepository sysUserRepository,
             CompatibilityClaimService claimService,
-            CompatibilityRelationService relationService
+            CompatibilityRelationService relationService,
+            AuditLogService auditLogService
     ) {
         this.reviewTaskRepository = reviewTaskRepository;
         this.pluginRepository = pluginRepository;
@@ -40,6 +42,7 @@ public class ReviewTaskService {
         this.sysUserRepository = sysUserRepository;
         this.claimService = claimService;
         this.relationService = relationService;
+        this.auditLogService = auditLogService;
     }
 
     /**
@@ -100,9 +103,17 @@ public class ReviewTaskService {
         task.setSubmitter(submitter);
         task.setStatus(ReviewTaskStatus.PENDING);
 
-        return ReviewTaskResponse.from(
-                reviewTaskRepository.save(task)
+        ReviewTask savedTask = reviewTaskRepository.save(task);
+
+        auditLogService.record(
+                currentUser,
+                "REVIEW.SUBMIT",
+                targetType.name(),
+                targetId,
+                "发布者提交审核任务"
         );
+
+        return ReviewTaskResponse.from(savedTask);
     }
 
     /**
@@ -137,7 +148,7 @@ public class ReviewTaskService {
     /**
      * 审核通过。
      *
-     * 领域状态和审核任务状态处于同一个事务。
+     * 领域状态、审核任务状态和审计记录处于同一个事务。
      */
     @Transactional
     public ReviewTaskResponse approve(
@@ -175,9 +186,17 @@ public class ReviewTaskService {
         task.setReviewedAt(LocalDateTime.now());
         task.setComment(normalizeComment(comment));
 
-        return ReviewTaskResponse.from(
-                reviewTaskRepository.save(task)
+        ReviewTask savedTask = reviewTaskRepository.save(task);
+
+        auditLogService.record(
+                currentUser,
+                "REVIEW.APPROVE",
+                task.getTargetType().name(),
+                task.getTargetId(),
+                "管理员审核通过"
         );
+
+        return ReviewTaskResponse.from(savedTask);
     }
 
     /**
@@ -219,9 +238,17 @@ public class ReviewTaskService {
         task.setReviewedAt(LocalDateTime.now());
         task.setComment(normalizeComment(comment));
 
-        return ReviewTaskResponse.from(
-                reviewTaskRepository.save(task)
+        ReviewTask savedTask = reviewTaskRepository.save(task);
+
+        auditLogService.record(
+                currentUser,
+                "REVIEW.REJECT",
+                task.getTargetType().name(),
+                task.getTargetId(),
+                "管理员驳回审核任务"
         );
+
+        return ReviewTaskResponse.from(savedTask);
     }
 
     /**
@@ -251,6 +278,14 @@ public class ReviewTaskService {
         relationService.revokeRelation(
                 currentUser.userId(),
                 relationId
+        );
+
+        auditLogService.record(
+                currentUser,
+                "RELATION.REVOKE",
+                ReviewTargetType.MANUAL_RELATION.name(),
+                relationId,
+                "管理员撤销已审核通过的人工关系"
         );
     }
 

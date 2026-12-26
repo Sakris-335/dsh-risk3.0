@@ -44,6 +44,9 @@ class ReviewTaskServiceTest {
     private CompatibilityRelationService relationService;
 
     @Mock
+    private AuditLogService auditLogService;
+
+    @Mock
     private SysUser publisher;
 
     @Mock
@@ -66,7 +69,8 @@ class ReviewTaskServiceTest {
                 relationRepository,
                 sysUserRepository,
                 claimService,
-                relationService
+                relationService,
+                auditLogService
         );
 
         lenient().when(publisher.getId()).thenReturn(10L);
@@ -114,6 +118,14 @@ class ReviewTaskServiceTest {
                 ReviewTaskStatus.PENDING,
                 captor.getValue().getStatus()
         );
+
+        verify(auditLogService).record(
+                publisherUser,
+                "REVIEW.SUBMIT",
+                "PLUGIN",
+                1L,
+                "发布者提交审核任务"
+        );
     }
 
     @Test
@@ -135,6 +147,14 @@ class ReviewTaskServiceTest {
         verify(reviewTaskRepository).save(any(ReviewTask.class));
         verify(claimService, never()).reviewClaim(
                 anyLong(), anyLong(), any()
+        );
+
+        verify(auditLogService).record(
+                publisherUser,
+                "REVIEW.SUBMIT",
+                "CLAIM",
+                2L,
+                "发布者提交审核任务"
         );
     }
 
@@ -158,6 +178,14 @@ class ReviewTaskServiceTest {
         verify(relationService, never()).reviewRelation(
                 anyLong(), anyLong(), any()
         );
+
+        verify(auditLogService).record(
+                publisherUser,
+                "REVIEW.SUBMIT",
+                "MANUAL_RELATION",
+                3L,
+                "发布者提交审核任务"
+        );
     }
 
     @Test
@@ -180,6 +208,7 @@ class ReviewTaskServiceTest {
         );
 
         verify(reviewTaskRepository, never()).save(any());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -201,6 +230,7 @@ class ReviewTaskServiceTest {
         );
 
         verify(pluginRepository, never()).findById(anyLong());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -224,6 +254,14 @@ class ReviewTaskServiceTest {
         verify(task).setReviewer(admin);
         verify(task).setComment("审核通过");
         verify(reviewTaskRepository).save(task);
+
+        verify(auditLogService).record(
+                adminUser,
+                "REVIEW.APPROVE",
+                "PLUGIN",
+                1L,
+                "管理员审核通过"
+        );
     }
 
     @Test
@@ -246,6 +284,14 @@ class ReviewTaskServiceTest {
 
         verify(task).setStatus(ReviewTaskStatus.APPROVED);
         verify(reviewTaskRepository).save(task);
+
+        verify(auditLogService).record(
+                adminUser,
+                "REVIEW.APPROVE",
+                "CLAIM",
+                2L,
+                "管理员审核通过"
+        );
     }
 
     @Test
@@ -269,6 +315,14 @@ class ReviewTaskServiceTest {
         verify(task).setStatus(ReviewTaskStatus.REJECTED);
         verify(task).setComment("证据不足");
         verify(reviewTaskRepository).save(task);
+
+        verify(auditLogService).record(
+                adminUser,
+                "REVIEW.REJECT",
+                "MANUAL_RELATION",
+                3L,
+                "管理员驳回审核任务"
+        );
     }
 
     @Test
@@ -284,6 +338,8 @@ class ReviewTaskServiceTest {
                         1L
                 )
         );
+
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -305,6 +361,7 @@ class ReviewTaskServiceTest {
         verify(relationService, never()).reviewRelation(
                 anyLong(), anyLong(), any()
         );
+        verifyNoInteractions(auditLogService);
     }
 
     private ReviewTask pendingPluginTask(Long targetId) {
