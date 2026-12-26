@@ -1,6 +1,7 @@
 package com.risk.dshr.repository;
 
 import com.risk.dshr.entity.CompatibilityRelation;
+import com.risk.dshr.entity.enums.RelationSource;
 import com.risk.dshr.entity.enums.RelationStatus;
 import com.risk.dshr.entity.enums.RelationType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,9 +27,6 @@ public interface CompatibilityRelationRepository
 
     /**
      * 查询双方都处于本次选中集合中的已审核人工关系。
-     *
-     * 此查询会返回 A、B 均在集合中的关系候选。
-     * 调用方仍需检查双方 ID 是否不同且确实属于本次选择。
      */
     @Query("""
             SELECT r
@@ -43,5 +41,13 @@ public interface CompatibilityRelationRepository
             @Param("status") RelationStatus status,
             @Param("relationType") RelationType relationType,
             @Param("versionIds") Collection<Long> versionIds
+    );
+
+    /**
+     * 统计指定来源和状态的关系。
+     */
+    long countBySourceAndStatus(
+            RelationSource source,
+            RelationStatus status
     );
 }

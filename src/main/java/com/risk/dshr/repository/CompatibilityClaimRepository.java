@@ -24,5 +24,12 @@ public interface CompatibilityClaimRepository
 
     List<CompatibilityClaim> findByDshVersion_Id(Long dshVersionId);
 
-    List<CompatibilityClaim> findByReviewStatus(ClaimReviewStatus reviewStatus);
+    List<CompatibilityClaim> findByReviewStatus(
+            ClaimReviewStatus reviewStatus
+    );
+
+    /**
+     * 统计指定审核状态的兼容性声明。
+     */
+    long countByReviewStatus(ClaimReviewStatus reviewStatus);
 }

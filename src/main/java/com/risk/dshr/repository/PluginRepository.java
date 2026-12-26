@@ -17,6 +17,8 @@ public interface PluginRepository extends JpaRepository<Plugin, Long> {
 
     List<Plugin> findByStatus(PluginStatus status);
 
+    long countByStatus(PluginStatus status);
+
     List<Plugin> findByNameContainingIgnoreCaseAndStatus(
             String name,
             PluginStatus status

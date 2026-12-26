@@ -23,4 +23,9 @@ public interface ReviewTaskRepository
             Long targetId,
             ReviewTaskStatus status
     );
+
+    /**
+     * 按审核状态统计审核任务数量。
+     */
+    long countByStatus(ReviewTaskStatus status);
 }
