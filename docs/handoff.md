@@ -1,6 +1,6 @@
 # DSH 插件安装组合风险检测系统 — 开发交接
 
-更新时间：2026-12-26 19:58（Asia/Shanghai）
+更新时间：2026-12-26 20:10（Asia/Shanghai）
 
 ## 仓库与协作方式
 
@@ -14,6 +14,7 @@
 
 - 最新测试基线：**443 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**
 - 最近已推送提交：
+  - `30f0f9bf`：交接与进度记录（docs/handoff.md、docs/dev-progress.md）
   - `93648b2`：审核 Controller 与 MySQL 集成测试（ReviewControllerIntegrationTest、MySqlReviewTaskIntegrationTest）
   - `e619c64`：统一审核任务闭环（ReviewTask 等，ReviewTaskServiceTest）
   - `b14bcd0`：加入规格书 `docs/system-spec-v2.0.md`
@@ -59,6 +60,6 @@
 
 ## ChatGPT 对话记录
 
+- **当前对话「继续开发 DSH 风险检测」**：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （已通过 GitHub 连接读取 handoff/spec，进入第十三批 audit_log 等后续开发）
 - 上一对话（上下文已满）：「继续开发安排 (1)」https://chatgpt.com/c/6b2fa4c1-2588-83e8-b5bb-5e09cf9ccaf8
 - 更早对话（已满）：「继续开发安排」https://chatgpt.com/c/6b2f8db0-8874-83e8-a25d-2444d5ee8786
-- 新对话：待创建/待记录（若已创建请更新此节与顶层交接文件）。
