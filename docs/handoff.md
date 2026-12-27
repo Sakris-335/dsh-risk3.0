@@ -13,9 +13,10 @@
 
 ## 当前状态
 
-- 上次全量回归：**533 项全部通过**（18.2-B4）；19.1-B 定向 `AnalysisRunExecutionServiceTest` 4 项 + `MySqlMetadataImportIntegrationTest` 4 项通过，新增 4 项后预计全量 537（尚未执行全量）。
+- 上次全量回归：**533 项全部通过**（18.2-B4）；19.1-B 定向 `AnalysisRunExecutionServiceTest` 5 项 + `MySqlMetadataImportIntegrationTest` 4 项通过，新增 5 项后预计全量 538（尚未执行全量）。
 - 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 最近提交（均已推送）：
+  - `b2fd4c8`：补 19.1-B 指定导入批次范围测试（AnalysisRunExecutionServiceTest 第 5 项）
   - `6405450`：M4 19.1-B（AnalysisRunExecutionService 全量分析执行、AnalysisRun.unknownDependencyCount/V18、PluginVersionRepository.findActiveVersionsForImportBatch、PluginDependencyRepository 分析查询、ExecutionServiceTest 4 项）
   - `46d5579`：M4 19.1-A（AnalysisRun/ConstraintConflict/ConstraintConflictMember 实体及 Repository、枚举、DTO、V17 迁移脚本；ImportBatchDetail 增加 plugin_id 关联；元数据导入写入时关联成功插件；test-compile 与既有 MySqlMetadataImportIntegrationTest 4 项通过）
   - `fc2a444`：元数据导入 18.2-B4（MySqlMetadataImportIntegrationTest 4 项；ImportBatch 索引修复；ImportBatchDetail plugin_key 规范化；V16 来源枚举迁移脚本；全量 533 通过）
@@ -64,7 +65,7 @@
 - 元数据导入 18.2-B3：MetadataImportMultipartConfig（单文件 10MB，可由 dsh.metadata-import.max-file-size 配置）；MetadataImportController，POST /api/v1/admin/metadata-imports（multipart file），空文件/文件名/大小/UTF-8/扩展名与内容识别校验，返回 MetadataImportBatchResponse；本批无新增测试。
 - 元数据导入 18.2-B4：MySqlMetadataImportIntegrationTest 4 项（批次/明细/任务、SHA 重复拒绝、组级回滚、部分成功）；修正 ImportBatch 的 created_at 索引为 started_at；ImportBatchDetail 统一 plugin_key 前缀+SHA-256 规范化；V16 手工迁移脚本将 compatibility_claim.source_type 与 plugin_dependency.source_type 的 ENUM 加入 IMPORT；已在本机 MySQL 应用 V16。全量 533 通过。
 - M4 19.1-A：新增 AnalysisRunStatus、ConstraintConflictStatus、ConstraintConflictType、ConstraintConflictExtractionType 枚举；AnalysisRun、ConstraintConflict、ConstraintConflictMember 实体及 Repository；AnalysisRunCreateRequest/Response、ConstraintConflictResponse/MemberResponse DTO；V17__analysis_run_and_conflict.sql；ImportBatchDetail 增加可空 plugin_id 并关联成功导入的 Plugin；MetadataImportGroupWriter 写入该关联；本地库相关表已由测试 ddl-auto=update 创建，V17 脚本已落盘供手工迁移。本批无新增测试，test-compile 和既有 4 项导入测试通过。
-- M4 19.1-B：AnalysisRunExecutionService（正式准入/指定批次数据范围、PluginConstraintIndex 倒排索引、仅共同依赖模块求解、空交集提取代表性 MUS、冲突候选/成员/证据持久化、解析失败和重新解析失败作为未知计数、PENDING→RUNNING→COMPLETED/PARTIAL/FAILED 与耗时）；AnalysisRun 新增 unknownDependencyCount 及 V18 脚本；PluginVersionRepository 新增 findActiveVersionsForImportBatch；PluginDependencyRepository 新增分析查询；AnalysisRunExecutionServiceTest 4 项通过，既有 MySqlMetadataImportIntegrationTest 4 项通过。本地库 unknown_dependency_count 已由测试 ddl-auto=update 创建，V18 未重复执行。
+- M4 19.1-B：AnalysisRunExecutionService（正式准入/指定批次数据范围、PluginConstraintIndex 倒排索引、仅共同依赖模块求解、空交集提取代表性 MUS、冲突候选/成员/证据持久化、解析失败和重新解析失败作为未知计数、PENDING→RUNNING→COMPLETED/PARTIAL/FAILED 与耗时）；AnalysisRun 新增 unknownDependencyCount 及 V18 脚本；PluginVersionRepository 新增 findActiveVersionsForImportBatch；PluginDependencyRepository 新增分析查询；AnalysisRunExecutionServiceTest 5 项通过，既有 MySqlMetadataImportIntegrationTest 4 项通过。本地库 unknown_dependency_count 已由测试 ddl-auto=update 创建，V18 未重复执行。
 
 ## 当前审核模型约定
 
@@ -91,7 +92,7 @@
 - Controller/Security MockMvc：AuthController 3、CombinationCheck 9、CombinationCheckSecurity 4、CheckRecord 7、Publisher 8、Review 12、AuditLog 4、AdminStatistics 3、AdminUser 6 = 56
 - 导入解析/校验/分组：CsvMetadataParserTest 7、JsonMetadataParserTest 6、MetadataValidatorTest 7、MetadataGroupParsingServiceTest 8、MetadataGroupErrorTest 2 = 30
 - 18.2-B1 新增：AdminBootstrapRunnerTest +3、AdminUserServiceTest +3 = 6。
-- 19.1-B 新增：AnalysisRunExecutionServiceTest 4（尚未并入全量回归；预计总数 537）。
+- 19.1-B 新增：AnalysisRunExecutionServiceTest 5（尚未并入全量回归；预计总数 538）。
 - 其余算法/服务单元测试详见源码 `src/test/java`。
 
 ## 首次管理员初始化（不要把真实密码写入仓库或文档）
