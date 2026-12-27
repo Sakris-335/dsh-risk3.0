@@ -32,6 +32,7 @@
 - 第十八批 18.2-B3：MetadataImportMultipartConfig、MetadataImportController（POST /api/v1/admin/metadata-imports，空文件/文件名/大小/UTF-8/扩展名与内容识别、ADMIN 权限由安全配置保证）；本批无新增测试。机械修复：Boot 4.2.1 中 MultipartConfigFactory 移到 org.springframework.boot.servlet；Controller 错误响应改用 new ApiResponse<>(code,message,null) 以匹配泛型（ApiResponse.error 返回 Void）。全量回归 **529 项通过**；提交 `27a2f6c` 并推送。
 - 第十八批 18.2-B4：MySqlMetadataImportIntegrationTest 4 项（批次/明细/审核任务、SHA 重复拒绝、组级回滚、部分成功）；修复 ImportBatch 索引列 created_at→started_at；ImportBatchDetail 统一 plugin_key 前缀+SHA-256 规范化；新增 V16 来源枚举迁移脚本（compatibility_claim.source_type、plugin_dependency.source_type 加 IMPORT），已在本机 MySQL 执行；修复测试中的 LazyInitialization（改用系统用户 ID 验证）和回滚场景测试数据唯一性。全量回归 **533 项通过**；提交 `fc2a444`。
 - 最近一次全量：533 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（18.2-B4 里程碑回归）。
+- M4 19.1-A：AnalysisRun/ConstraintConflict/ConstraintConflictMember 实体及 Repository、4 个枚举、4 个 DTO、V17 迁移脚本；ImportBatchDetail.plugin_id 关联及 MetadataImportGroupWriter 写入；test-compile 通过，既有 MySqlMetadataImportIntegrationTest 4 项通过；无新增测试；提交 `46d5579`。本地库表已由测试 ddl-auto=update 创建，V17 未重复执行。
 
 ### 待办/风险
 - 下一阶段（2026-12-27 决定）：优先 19.1 M4 全量分析任务与候选冲突（A 数据模型/V17 迁移 + ImportBatchDetail.plugin_id；B 执行服务；C 管理员 API/候选审核），之后再考虑宿主版本管理、重新确认、JWT 会话版本、Vue 3 前端与 E2E。
