@@ -52,10 +52,6 @@ public interface CompatibilityClaimRepository
             @Param("pluginStatus") PluginStatus pluginStatus
     );
 
-    /**
-     * 公开生态统计：
-     * 只统计已审核声明，且所属插件和版本均满足公开准入。
-     */
     @Query("""
             SELECT COUNT(c)
             FROM CompatibilityClaim c

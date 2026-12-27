@@ -53,13 +53,11 @@ public class ConstraintConflict {
     @Column(name = "member_count", nullable = false)
     private int memberCount;
 
-    /**
-     * 保存求解过程、约束交集和 MUS 二次验证等证据。
-     *
-     * 使用 TEXT，避免 MySQL JSON 类型对历史快照结构造成限制。
-     * 内容由应用层序列化为 JSON 字符串。
-     */
-    @Column(name = "evidence_snapshot", nullable = false, columnDefinition = "TEXT")
+    @Column(
+            name = "evidence_snapshot",
+            nullable = false,
+            columnDefinition = "TEXT"
+    )
     private String evidenceSnapshot;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -86,15 +84,19 @@ public class ConstraintConflict {
         if (analysisRun == null) {
             throw new IllegalArgumentException("分析任务不能为空");
         }
+
         if (dependencyName == null || dependencyName.isBlank()) {
             throw new IllegalArgumentException("冲突依赖名称不能为空");
         }
+
         if (conflictType == null || extractionType == null) {
             throw new IllegalArgumentException("冲突类型和提取方式不能为空");
         }
+
         if (memberCount < 1) {
             throw new IllegalArgumentException("冲突成员数量至少为1");
         }
+
         if (evidenceSnapshot == null || evidenceSnapshot.isBlank()) {
             throw new IllegalArgumentException("冲突证据快照不能为空");
         }
@@ -109,13 +111,10 @@ public class ConstraintConflict {
         this.createdAt = LocalDateTime.now();
     }
 
-    /**
-     * 管理员审核通过。
-     *
-     * VERIFIED 只表示确认声明层面候选，不代表真实运行时验证。
-     */
     public void verify(SysUser reviewer) {
         requirePending();
+        requireReviewer(reviewer);
+
         this.status = ConstraintConflictStatus.VERIFIED;
         this.reviewedBy = reviewer;
         this.reviewedAt = LocalDateTime.now();
@@ -123,15 +122,36 @@ public class ConstraintConflict {
 
     public void reject(SysUser reviewer) {
         requirePending();
+        requireReviewer(reviewer);
+
         this.status = ConstraintConflictStatus.REJECTED;
+        this.reviewedBy = reviewer;
+        this.reviewedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 当前候选证据不足。
+     *
+     * 保留 evidenceSnapshot，不允许覆盖原始分析证据。
+     */
+    public void markInsufficient(SysUser reviewer) {
+        requirePending();
+        requireReviewer(reviewer);
+
+        this.status = ConstraintConflictStatus.INSUFFICIENT;
         this.reviewedBy = reviewer;
         this.reviewedAt = LocalDateTime.now();
     }
 
     public void revoke(SysUser reviewer) {
         if (status != ConstraintConflictStatus.VERIFIED) {
-            throw new IllegalStateException("只有 VERIFIED 候选可以撤销");
+            throw new IllegalStateException(
+                    "只有 VERIFIED 候选可以撤销"
+            );
         }
+
+        requireReviewer(reviewer);
+
         this.status = ConstraintConflictStatus.REVOKED;
         this.reviewedBy = reviewer;
         this.reviewedAt = LocalDateTime.now();
@@ -139,7 +159,15 @@ public class ConstraintConflict {
 
     private void requirePending() {
         if (status != ConstraintConflictStatus.PENDING) {
-            throw new IllegalStateException("只有 PENDING 候选可以审核");
+            throw new IllegalStateException(
+                    "只有 PENDING 候选可以审核"
+            );
+        }
+    }
+
+    private void requireReviewer(SysUser reviewer) {
+        if (reviewer == null) {
+            throw new IllegalArgumentException("审核人不能为空");
         }
     }
 

@@ -15,17 +15,17 @@ import java.time.LocalDateTime;
                         columnList = "status, created_at"
                 ),
                 @Index(
+                        name = "idx_review_task_status_created_id",
+                        columnList = "status, created_at, id"
+                ),
+                @Index(
+                        name = "idx_review_task_target_status_created",
+                        columnList = "target_type, status, created_at, id"
+                ),
+                @Index(
                         name = "idx_review_task_target",
                         columnList = "target_type, target_id"
                 ),
-                /*
-                 * MySQL 生成列：
-                 * PENDING 时等于 target_id；
-                 * 非 PENDING 时为 NULL。
-                 *
-                 * 唯一索引保证每个 target_type + target_id
-                 * 最多存在一条 PENDING 审核任务。
-                 */
                 @Index(
                         name = "uk_review_task_pending_target",
                         columnList = "target_type, pending_target_id",
@@ -47,9 +47,11 @@ public class ReviewTask {
     private Long targetId;
 
     /**
-     * 由 MySQL 根据 status 和 target_id 自动计算。
+     * MySQL 生成列：
+     * PENDING 时等于 target_id；
+     * 非 PENDING 时为 NULL。
      *
-     * 不允许通过 JPA 插入或更新该字段。
+     * 唯一索引保证同一目标最多有一条待审核任务。
      */
     @Column(
             name = "pending_target_id",

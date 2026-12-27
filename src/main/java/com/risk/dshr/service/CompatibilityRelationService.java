@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true)
@@ -35,9 +36,10 @@ public class CompatibilityRelationService {
     }
 
     /**
-     * 发布者登记人工关系。
+     * 登记人工关系，或修正原 INSUFFICIENT 人工关系。
      *
-     * 新关系一律进入 PENDING 状态，不允许登记时直接生效。
+     * CONFLICT 是对称关系，统一按 ID 升序存储。
+     * REQUIRES 是有方向的关系，保留用户提交顺序。
      */
     @Transactional
     public CompatibilityRelation registerRelation(
@@ -59,10 +61,6 @@ public class CompatibilityRelationService {
         SysUser publisher = findUser(publisherId);
         validatePublisher(publisher);
 
-        /*
-         * CONFLICT 是对称关系，统一按 ID 升序存储。
-         * REQUIRES 是有方向的关系，保留用户提交顺序。
-         */
         Long normalizedA = pluginVersionAId;
         Long normalizedB = pluginVersionBId;
 
@@ -72,12 +70,38 @@ public class CompatibilityRelationService {
             normalizedB = pluginVersionAId;
         }
 
-        if (relationRepository
-                .existsByRelationTypeAndPluginVersionA_IdAndPluginVersionB_Id(
-                        relationType,
-                        normalizedA,
-                        normalizedB
-                )) {
+        boolean exists =
+                relationRepository
+                        .existsByRelationTypeAndPluginVersionA_IdAndPluginVersionB_Id(
+                                relationType,
+                                normalizedA,
+                                normalizedB
+                        );
+
+        if (exists) {
+            Optional<CompatibilityRelation> existing =
+                    relationRepository
+                            .findByRelationTypeAndPluginVersionA_IdAndPluginVersionB_Id(
+                                    relationType,
+                                    normalizedA,
+                                    normalizedB
+                            );
+
+            if (existing.isPresent()
+                    && existing.get().getStatus()
+                    == RelationStatus.INSUFFICIENT) {
+
+                CompatibilityRelation oldRelation = existing.get();
+
+                oldRelation.reviseAfterInsufficient(
+                        normalizeOptionalText(description),
+                        normalizeOptionalText(evidenceUrl),
+                        publisher
+                );
+
+                return relationRepository.save(oldRelation);
+            }
+
             throw new IllegalArgumentException(
                     "The same relation already exists."
             );
@@ -102,8 +126,6 @@ public class CompatibilityRelationService {
 
     /**
      * 管理员审核关系。
-     *
-     * 仅允许 PENDING -> VERIFIED 或 PENDING -> REJECTED。
      */
     @Transactional
     public CompatibilityRelation reviewRelation(
@@ -121,9 +143,10 @@ public class CompatibilityRelationService {
         }
 
         if (targetStatus != RelationStatus.VERIFIED
-                && targetStatus != RelationStatus.REJECTED) {
+                && targetStatus != RelationStatus.REJECTED
+                && targetStatus != RelationStatus.INSUFFICIENT) {
             throw new IllegalArgumentException(
-                    "Target status must be VERIFIED or REJECTED."
+                    "Target status must be VERIFIED, REJECTED or INSUFFICIENT."
             );
         }
 
@@ -133,9 +156,6 @@ public class CompatibilityRelationService {
         return relationRepository.save(relation);
     }
 
-    /**
-     * 管理员撤销已经审核通过的人工关系。
-     */
     @Transactional
     public CompatibilityRelation revokeRelation(
             Long adminId,
@@ -152,10 +172,6 @@ public class CompatibilityRelationService {
 
         CompatibilityRelation relation = findRelation(relationId);
 
-        /*
-         * Service 层显式检查来源。
-         * 实体 revoke() 还会再次执行相同的领域约束。
-         */
         if (relation.getSource() != RelationSource.MANUAL) {
             throw new IllegalArgumentException(
                     "Only MANUAL source relations can be revoked."
@@ -167,9 +183,6 @@ public class CompatibilityRelationService {
         return relationRepository.save(relation);
     }
 
-    /**
-     * 查询所有待审核关系。
-     */
     public List<CompatibilityRelation> findPendingRelations(
             Long adminId
     ) {
@@ -182,9 +195,6 @@ public class CompatibilityRelationService {
         );
     }
 
-    /**
-     * 查询已经审核通过的人工关系。
-     */
     public List<CompatibilityRelation> findVerifiedRelations(
             Long adminId
     ) {
@@ -243,23 +253,27 @@ public class CompatibilityRelationService {
         }
 
         return sysUserRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "User does not exist."
-                ));
+                .orElseThrow(() ->
+                        new IllegalArgumentException("User does not exist.")
+                );
     }
 
     private PluginVersion findPluginVersion(Long versionId) {
         return pluginVersionRepository.findById(versionId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Plugin version does not exist: " + versionId
-                ));
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Plugin version does not exist: " + versionId
+                        )
+                );
     }
 
     private CompatibilityRelation findRelation(Long relationId) {
         return relationRepository.findById(relationId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Compatibility relation does not exist."
-                ));
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Compatibility relation does not exist."
+                        )
+                );
     }
 
     private void validatePublisher(SysUser user) {

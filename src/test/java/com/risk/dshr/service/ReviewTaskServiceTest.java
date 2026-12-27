@@ -171,6 +171,7 @@ class ReviewTaskServiceTest {
                 .thenReturn(Optional.of(relation));
         when(relation.getCreatedBy()).thenReturn(publisher);
         when(relation.getStatus()).thenReturn(RelationStatus.PENDING);
+        when(relation.getSource()).thenReturn(RelationSource.MANUAL);
 
         service.submit(
                 publisherUser,

@@ -7,11 +7,6 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-/**
- * 插件版本之间的人工兼容性关系。
- *
- * 当前只保存人工登记关系，不保存系统自动 CSP/MUS 结果。
- */
 @Entity
 @Table(
         name = "compatibility_relation",
@@ -134,9 +129,10 @@ public class CompatibilityRelation {
         }
 
         if (targetStatus != RelationStatus.VERIFIED
-                && targetStatus != RelationStatus.REJECTED) {
+                && targetStatus != RelationStatus.REJECTED
+                && targetStatus != RelationStatus.INSUFFICIENT) {
             throw new IllegalArgumentException(
-                    "Review status must be VERIFIED or REJECTED."
+                    "Review status must be VERIFIED, REJECTED or INSUFFICIENT."
             );
         }
 
@@ -152,9 +148,44 @@ public class CompatibilityRelation {
     }
 
     /**
-     * 撤销已审核通过的人工关系。
+     * 原提交者修正审核不足的人工关系。
      *
-     * 领域层同时校验来源和状态，避免其他 Service 入口绕过来源限制。
+     * 不创建新关系，保留原关系 ID 和创建时间。
+     */
+    public void reviseAfterInsufficient(
+            String newDescription,
+            String newEvidenceUrl,
+            SysUser publisher
+    ) {
+        if (source != RelationSource.MANUAL) {
+            throw new IllegalStateException(
+                    "Only MANUAL source relations can be revised."
+            );
+        }
+
+        if (status != RelationStatus.INSUFFICIENT) {
+            throw new IllegalStateException(
+                    "Only INSUFFICIENT relations can be revised."
+            );
+        }
+
+        if (publisher == null
+                || createdBy == null
+                || !createdBy.getId().equals(publisher.getId())) {
+            throw new IllegalArgumentException(
+                    "Only the original publisher can revise this relation."
+            );
+        }
+
+        this.description = normalizeOptional(newDescription);
+        this.evidenceUrl = normalizeOptional(newEvidenceUrl);
+        this.status = RelationStatus.PENDING;
+        this.reviewedBy = null;
+        this.reviewedAt = null;
+    }
+
+    /**
+     * 撤销已审核通过的人工关系。
      */
     public void revoke() {
         if (source != RelationSource.MANUAL) {
@@ -218,5 +249,13 @@ public class CompatibilityRelation {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    private String normalizeOptional(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.trim();
     }
 }

@@ -10,11 +10,19 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface CompatibilityRelationRepository
         extends JpaRepository<CompatibilityRelation, Long> {
 
     boolean existsByRelationTypeAndPluginVersionA_IdAndPluginVersionB_Id(
+            RelationType relationType,
+            Long pluginVersionAId,
+            Long pluginVersionBId
+    );
+
+    Optional<CompatibilityRelation>
+    findByRelationTypeAndPluginVersionA_IdAndPluginVersionB_Id(
             RelationType relationType,
             Long pluginVersionAId,
             Long pluginVersionBId
@@ -45,11 +53,6 @@ public interface CompatibilityRelationRepository
             RelationStatus status
     );
 
-    /**
-     * 公开生态统计：
-     * 关系必须是 MANUAL + VERIFIED，
-     * 且关系双方插件均 PUBLISHED、双方版本均 ACTIVE。
-     */
     @Query("""
             SELECT COUNT(r)
             FROM CompatibilityRelation r

@@ -21,9 +21,6 @@ public class PublisherController {
         this.publisherService = publisherService;
     }
 
-    /**
-     * 注册插件。
-     */
     @PostMapping("/plugins")
     public ResponseEntity<ApiResponse<PublisherPluginResponse>> registerPlugin(
             @AuthenticationPrincipal CurrentUser currentUser,
@@ -36,8 +33,25 @@ public class PublisherController {
     }
 
     /**
-     * 查询当前发布者的插件列表。
+     * 修正审核材料不足的本人插件。
      */
+    @PutMapping("/plugins/{pluginId}")
+    public ResponseEntity<ApiResponse<PublisherPluginResponse>>
+    updateInsufficientPlugin(
+            @AuthenticationPrincipal CurrentUser currentUser,
+            @PathVariable Long pluginId,
+            @Valid @RequestBody PublisherPluginUpdateRequest request
+    ) {
+        PublisherPluginResponse result =
+                publisherService.updateInsufficientPlugin(
+                        currentUser,
+                        pluginId,
+                        request
+                );
+
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
     @GetMapping("/plugins")
     public ResponseEntity<ApiResponse<List<PublisherPluginResponse>>> findMyPlugins(
             @AuthenticationPrincipal CurrentUser currentUser
@@ -48,9 +62,6 @@ public class PublisherController {
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
-    /**
-     * 为指定插件登记新版本。
-     */
     @PostMapping("/plugins/{pluginId}/versions")
     public ResponseEntity<ApiResponse<PublisherPluginVersionResponse>>
     registerPluginVersion(
@@ -68,27 +79,22 @@ public class PublisherController {
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
-    /**
-     * 查询指定插件的版本列表。
-     */
     @GetMapping("/plugins/{pluginId}/versions")
     public ResponseEntity<ApiResponse<List<PublisherPluginVersionResponse>>>
     findPluginVersions(
             @AuthenticationPrincipal CurrentUser currentUser,
             @PathVariable Long pluginId
     ) {
-        List<PublisherPluginVersionResponse> result =
-                publisherService.findPluginVersions(
-                        currentUser,
-                        pluginId
-                );
-
-        return ResponseEntity.ok(ApiResponse.success(result));
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        publisherService.findPluginVersions(
+                                currentUser,
+                                pluginId
+                        )
+                )
+        );
     }
 
-    /**
-     * 查询本人插件版本的依赖声明。
-     */
     @GetMapping("/plugin-versions/{versionId}/dependencies")
     public ResponseEntity<ApiResponse<List<PublisherDependencyResponse>>>
     findDependencies(
@@ -105,9 +111,6 @@ public class PublisherController {
         );
     }
 
-    /**
-     * 查询本人插件版本的宿主兼容性声明。
-     */
     @GetMapping("/plugin-versions/{versionId}/claims")
     public ResponseEntity<ApiResponse<List<PublisherClaimResponse>>>
     findClaims(
@@ -124,9 +127,6 @@ public class PublisherController {
         );
     }
 
-    /**
-     * 查询当前发布者提交的人工关系。
-     */
     @GetMapping("/relations")
     public ResponseEntity<ApiResponse<List<PublisherRelationResponse>>>
     findMyRelations(
@@ -139,9 +139,6 @@ public class PublisherController {
         );
     }
 
-    /**
-     * 提交插件版本的 DSH 兼容性声明。
-     */
     @PostMapping("/plugin-versions/{versionId}/claims")
     public ResponseEntity<ApiResponse<PublisherClaimResponse>> registerClaim(
             @AuthenticationPrincipal CurrentUser currentUser,
@@ -158,9 +155,6 @@ public class PublisherController {
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
-    /**
-     * 登记插件版本的依赖约束。
-     */
     @PostMapping("/plugin-versions/{versionId}/dependencies")
     public ResponseEntity<ApiResponse<PublisherDependencyResponse>>
     registerDependency(
@@ -178,9 +172,6 @@ public class PublisherController {
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
-    /**
-     * 登记两个插件版本之间的人工兼容性关系。
-     */
     @PostMapping("/relations")
     public ResponseEntity<ApiResponse<PublisherRelationResponse>>
     registerRelation(

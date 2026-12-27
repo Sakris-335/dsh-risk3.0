@@ -5,8 +5,13 @@ import com.risk.dshr.entity.*;
 import com.risk.dshr.entity.enums.*;
 import com.risk.dshr.repository.*;
 import com.risk.dshr.security.CurrentUser;
+import com.risk.dshr.service.dto.PageResponse;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +24,10 @@ public class ReviewTaskService {
 
     private static final String PENDING_TARGET_CONSTRAINT =
             "uk_review_task_pending_target";
+
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_SUBMITTER_KEYWORD_LENGTH = 100;
+    private static final int MAX_COMMENT_LENGTH = 2000;
 
     private final ReviewTaskRepository reviewTaskRepository;
     private final PluginRepository pluginRepository;
@@ -55,11 +64,17 @@ public class ReviewTaskService {
     /**
      * 发布者提交审核。
      *
-     * 插件：DRAFT -> PENDING
-     * 声明：只能提交 PENDING 声明
-     * 人工关系：只能提交 PENDING 关系
+     * 插件：
+     * DRAFT / INSUFFICIENT -> PENDING
      *
-     * 并发安全由 review_task.pending_target_id 唯一索引最终保证。
+     * 声明：
+     * 只有 PENDING 声明可以提交。
+     *
+     * 人工关系：
+     * 只有 PENDING 关系可以提交。
+     *
+     * 冲突候选：
+     * 由分析任务自动创建，不允许发布者提交。
      */
     @Transactional
     public ReviewTaskResponse submit(
@@ -79,7 +94,7 @@ public class ReviewTaskService {
 
         if (targetType == ReviewTargetType.CONSTRAINT_CONFLICT) {
             throw new IllegalArgumentException(
-                    "当前版本暂不支持冲突候选审核"
+                    "冲突候选由系统分析自动生成，不能由发布者直接提交"
             );
         }
 
@@ -89,12 +104,6 @@ public class ReviewTaskService {
             throw new IllegalArgumentException("不支持的审核目标类型");
         }
 
-        /*
-         * 第一层：业务预检查。
-         *
-         * 正常重复提交直接返回明确错误，不必等待数据库唯一索引报错。
-         * 但此查询不是并发安全保证，真正的保证由唯一索引提供。
-         */
         if (reviewTaskRepository.existsByTargetTypeAndTargetIdAndStatus(
                 targetType,
                 targetId,
@@ -128,15 +137,8 @@ public class ReviewTaskService {
         ReviewTask savedTask;
 
         try {
-            /*
-             * save 后立即 flush。
-             *
-             * 唯一键冲突必须在当前业务事务内暴露，
-             * 不能等到事务提交阶段才暴露给 Controller。
-             */
             savedTask = reviewTaskRepository.save(task);
             reviewTaskRepository.flush();
-
         } catch (DataIntegrityViolationException exception) {
             if (isPendingTargetConstraintViolation(exception)) {
                 throw duplicatePendingTaskException();
@@ -145,9 +147,6 @@ public class ReviewTaskService {
             throw exception;
         }
 
-        /*
-         * 审计记录与审核任务、领域状态处于同一个事务。
-         */
         auditLogService.record(
                 currentUser,
                 "REVIEW.SUBMIT",
@@ -160,7 +159,7 @@ public class ReviewTaskService {
     }
 
     /**
-     * 管理员查询所有待审核任务。
+     * 保留原有待审核列表行为。
      */
     @Transactional(readOnly = true)
     public List<ReviewTaskResponse> findPending(CurrentUser currentUser) {
@@ -176,8 +175,58 @@ public class ReviewTaskService {
     }
 
     /**
-     * 管理员查看审核任务详情。
+     * 管理员审核任务分页查询。
+     *
+     * status 为 null 时查询所有状态。
      */
+    @Transactional(readOnly = true)
+    public PageResponse<ReviewTaskResponse> findPage(
+            CurrentUser currentUser,
+            int page,
+            int size,
+            ReviewTaskStatus status,
+            ReviewTargetType targetType,
+            String submitterKeyword,
+            Long targetId
+    ) {
+        requireAdmin(currentUser);
+        validatePage(page, size);
+
+        if (targetId != null && targetId <= 0) {
+            throw new IllegalArgumentException(
+                    "targetId 必须大于0"
+            );
+        }
+
+        String normalizedKeyword = normalizeOptional(
+                submitterKeyword,
+                MAX_SUBMITTER_KEYWORD_LENGTH,
+                "提交人关键字不能超过100个字符"
+        );
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(
+                        Sort.Order.desc("createdAt"),
+                        Sort.Order.desc("id")
+                )
+        );
+
+        Page<ReviewTask> result = reviewTaskRepository.search(
+                status,
+                targetType,
+                targetId,
+                normalizedKeyword,
+                pageable
+        );
+
+        return PageResponse.from(
+                result,
+                ReviewTaskResponse::from
+        );
+    }
+
     @Transactional(readOnly = true)
     public ReviewTaskResponse findById(
             CurrentUser currentUser,
@@ -246,7 +295,7 @@ public class ReviewTaskService {
     }
 
     /**
-     * 管理员驳回。
+     * 驳回审核。
      */
     @Transactional
     public ReviewTaskResponse reject(
@@ -303,6 +352,72 @@ public class ReviewTaskService {
     }
 
     /**
+     * 标记审核材料不足。
+     *
+     * 原因必填，长度最多2000。
+     * 审核任务、领域状态和审计记录在同一事务内提交。
+     */
+    @Transactional
+    public ReviewTaskResponse markInsufficient(
+            CurrentUser currentUser,
+            Long taskId,
+            String reason
+    ) {
+        requireAdmin(currentUser);
+
+        String normalizedReason = normalizeRequiredComment(reason);
+        ReviewTask task = findPendingTask(taskId);
+        SysUser reviewer = findReviewer(currentUser);
+
+        switch (task.getTargetType()) {
+            case PLUGIN -> markPluginInsufficient(task.getTargetId());
+
+            case CLAIM -> claimService.reviewClaim(
+                    currentUser.userId(),
+                    task.getTargetId(),
+                    ClaimReviewStatus.INSUFFICIENT
+            );
+
+            case MANUAL_RELATION -> relationService.reviewRelation(
+                    currentUser.userId(),
+                    task.getTargetId(),
+                    RelationStatus.INSUFFICIENT
+            );
+
+            case CONSTRAINT_CONFLICT -> markConflictInsufficient(
+                    task.getTargetId(),
+                    reviewer
+            );
+
+            default -> throw new IllegalArgumentException(
+                    "当前审核任务类型暂不支持标记材料不足"
+            );
+        }
+
+        task.setStatus(ReviewTaskStatus.INSUFFICIENT);
+        task.setReviewer(reviewer);
+        task.setReviewedAt(LocalDateTime.now());
+        task.setComment(normalizedReason);
+
+        ReviewTask savedTask = reviewTaskRepository.save(task);
+
+        /*
+         * 审计摘要直接记录审核原因。
+         * 不将用户提交的原因拼接到更长的固定字符串中，
+         * 避免超过 AuditLogService 的摘要长度限制。
+         */
+        auditLogService.record(
+                currentUser,
+                "REVIEW.INSUFFICIENT",
+                task.getTargetType().name(),
+                task.getTargetId(),
+                normalizedReason
+        );
+
+        return ReviewTaskResponse.from(savedTask);
+    }
+
+    /**
      * 管理员撤销人工关系。
      */
     @Transactional
@@ -318,10 +433,6 @@ public class ReviewTaskService {
                         new EntityNotFoundException("关系不存在")
                 );
 
-        /*
-         * 必须明确限定 MANUAL 来源。
-         * 不能仅依赖当前 RelationSource 枚举暂时只有 MANUAL。
-         */
         if (relation.getSource() != RelationSource.MANUAL) {
             throw new IllegalArgumentException(
                     "只有 MANUAL 来源的人工关系才能撤销"
@@ -348,36 +459,10 @@ public class ReviewTaskService {
         );
     }
 
-    private IllegalArgumentException duplicatePendingTaskException() {
-        return new IllegalArgumentException(
-                "该目标已有待审核任务"
-        );
-    }
-
-    /**
-     * 只转换指定唯一索引的冲突。
-     * 其他数据完整性错误必须原样抛出，避免掩盖真正的数据库问题。
-     */
-    private boolean isPendingTargetConstraintViolation(
-            Throwable exception
+    private void submitPlugin(
+            CurrentUser currentUser,
+            Long pluginId
     ) {
-        Throwable current = exception;
-
-        while (current != null) {
-            String message = current.getMessage();
-
-            if (message != null
-                    && message.contains(PENDING_TARGET_CONSTRAINT)) {
-                return true;
-            }
-
-            current = current.getCause();
-        }
-
-        return false;
-    }
-
-    private void submitPlugin(CurrentUser currentUser, Long pluginId) {
         Plugin plugin = pluginRepository.findById(pluginId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("插件不存在")
@@ -389,9 +474,10 @@ public class ReviewTaskService {
             throw new EntityNotFoundException("插件不存在");
         }
 
-        if (plugin.getStatus() != PluginStatus.DRAFT) {
+        if (plugin.getStatus() != PluginStatus.DRAFT
+                && plugin.getStatus() != PluginStatus.INSUFFICIENT) {
             throw new IllegalArgumentException(
-                    "只有 DRAFT 状态的插件才能提交审核"
+                    "只有 DRAFT 或 INSUFFICIENT 状态的插件才能提交审核"
             );
         }
 
@@ -437,6 +523,12 @@ public class ReviewTaskService {
             throw new EntityNotFoundException("关系不存在");
         }
 
+        if (relation.getSource() != RelationSource.MANUAL) {
+            throw new IllegalArgumentException(
+                    "只有 MANUAL 来源的关系才能提交审核"
+            );
+        }
+
         if (relation.getStatus() != RelationStatus.PENDING) {
             throw new IllegalArgumentException(
                     "只有 PENDING 状态的关系才能提交审核"
@@ -476,6 +568,22 @@ public class ReviewTaskService {
         pluginRepository.save(plugin);
     }
 
+    private void markPluginInsufficient(Long pluginId) {
+        Plugin plugin = pluginRepository.findById(pluginId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("插件不存在")
+                );
+
+        if (plugin.getStatus() != PluginStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "只有 PENDING 状态的插件才能标记材料不足"
+            );
+        }
+
+        plugin.setStatus(PluginStatus.INSUFFICIENT);
+        pluginRepository.save(plugin);
+    }
+
     private void approveConflict(
             Long conflictId,
             SysUser reviewer
@@ -487,7 +595,6 @@ public class ReviewTaskService {
                 );
 
         conflict.verify(reviewer);
-
         conflictRepository.save(conflict);
     }
 
@@ -502,11 +609,28 @@ public class ReviewTaskService {
                 );
 
         conflict.reject(reviewer);
+        conflictRepository.save(conflict);
+    }
 
+    private void markConflictInsufficient(
+            Long conflictId,
+            SysUser reviewer
+    ) {
+        ConstraintConflict conflict = conflictRepository
+                .findById(conflictId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("冲突候选不存在")
+                );
+
+        conflict.markInsufficient(reviewer);
         conflictRepository.save(conflict);
     }
 
     private ReviewTask findTask(Long taskId) {
+        if (taskId == null || taskId <= 0) {
+            throw new IllegalArgumentException("审核任务 ID 不合法");
+        }
+
         return reviewTaskRepository.findById(taskId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("审核任务不存在")
@@ -546,11 +670,94 @@ public class ReviewTaskService {
         }
     }
 
+    private void validatePage(int page, int size) {
+        if (page < 0) {
+            throw new IllegalArgumentException(
+                    "page 不能小于0"
+            );
+        }
+
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "size 必须在1到50之间"
+            );
+        }
+    }
+
+    private String normalizeOptional(
+            String value,
+            int maxLength,
+            String lengthMessage
+    ) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        String normalized = value.trim();
+
+        if (normalized.length() > maxLength) {
+            throw new IllegalArgumentException(lengthMessage);
+        }
+
+        return normalized;
+    }
+
+    private String normalizeRequiredComment(String comment) {
+        if (comment == null || comment.isBlank()) {
+            throw new IllegalArgumentException(
+                    "标记材料不足时必须填写原因"
+            );
+        }
+
+        String normalized = comment.trim();
+
+        if (normalized.length() > MAX_COMMENT_LENGTH) {
+            throw new IllegalArgumentException(
+                    "审核原因不能超过2000个字符"
+            );
+        }
+
+        return normalized;
+    }
+
     private String normalizeComment(String comment) {
         if (comment == null || comment.isBlank()) {
             return null;
         }
 
-        return comment.trim();
+        String normalized = comment.trim();
+
+        if (normalized.length() > MAX_COMMENT_LENGTH) {
+            throw new IllegalArgumentException(
+                    "审核意见不能超过2000个字符"
+            );
+        }
+
+        return normalized;
+    }
+
+    private IllegalArgumentException duplicatePendingTaskException() {
+        return new IllegalArgumentException(
+                "该目标已有待审核任务"
+        );
+    }
+
+    private boolean isPendingTargetConstraintViolation(
+            Throwable exception
+    ) {
+        Throwable current = exception;
+
+        while (current != null) {
+            String message = current.getMessage();
+
+            if (message != null
+                    && message.contains(PENDING_TARGET_CONSTRAINT)) {
+                return true;
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
     }
 }

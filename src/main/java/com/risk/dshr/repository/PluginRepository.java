@@ -16,6 +16,15 @@ public interface PluginRepository extends JpaRepository<Plugin, Long> {
             String name
     );
 
+    /**
+     * 修改插件时排除当前插件本身，检查其他插件是否占用唯一键。
+     */
+    boolean existsByRepoUrlNormAndNameAndIdNot(
+            String repoUrlNorm,
+            String name,
+            Long id
+    );
+
     List<Plugin> findByPublisherId(Long publisherId);
 
     List<Plugin> findByStatus(PluginStatus status);
@@ -27,26 +36,17 @@ public interface PluginRepository extends JpaRepository<Plugin, Long> {
             PluginStatus status
     );
 
-    /**
-     * 公开目录：只允许按插件主体 PUBLISHED 状态查询。
-     */
     Page<Plugin> findByStatus(
             PluginStatus status,
             Pageable pageable
     );
 
-    /**
-     * 公开目录：按名称关键字查询已发布插件。
-     */
     Page<Plugin> findByStatusAndNameContainingIgnoreCase(
             PluginStatus status,
             String name,
             Pageable pageable
     );
 
-    /**
-     * 按 ID 和状态查询，避免将未发布插件暴露为公开详情。
-     */
     Optional<Plugin> findByIdAndStatus(
             Long id,
             PluginStatus status

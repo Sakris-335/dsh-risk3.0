@@ -13,12 +13,21 @@ import java.time.LocalDateTime;
         uniqueConstraints = {
                 @UniqueConstraint(
                         name = "uk_claim_plugin_version_dsh_version",
-                        columnNames = {"plugin_version_id", "dsh_version_id"}
+                        columnNames = {
+                                "plugin_version_id",
+                                "dsh_version_id"
+                        }
                 )
         },
         indexes = {
-                @Index(name = "idx_claim_dsh_version", columnList = "dsh_version_id"),
-                @Index(name = "idx_claim_review_status", columnList = "review_status")
+                @Index(
+                        name = "idx_claim_dsh_version",
+                        columnList = "dsh_version_id"
+                ),
+                @Index(
+                        name = "idx_claim_review_status",
+                        columnList = "review_status"
+                )
         }
 )
 public class CompatibilityClaim {
@@ -69,12 +78,55 @@ public class CompatibilityClaim {
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }
+
         if (reviewStatus == null) {
             reviewStatus = ClaimReviewStatus.PENDING;
         }
+
         if (supportStatus == null) {
             supportStatus = ClaimSupportStatus.UNKNOWN;
         }
+    }
+
+    /**
+     * 原提交者修正审核不足的声明。
+     *
+     * 该操作不创建新声明，保留原声明 ID 和创建时间。
+     * 调用方必须先完成发布者身份和数据归属校验。
+     */
+    public void reviseAfterInsufficient(
+            ClaimSupportStatus newSupportStatus,
+            ClaimSourceType newSourceType,
+            String newEvidenceUrl,
+            SysUser publisher
+    ) {
+        if (reviewStatus != ClaimReviewStatus.INSUFFICIENT) {
+            throw new IllegalStateException(
+                    "只有 INSUFFICIENT 状态的声明才能修正"
+            );
+        }
+
+        if (publisher == null
+                || createdBy == null
+                || !createdBy.getId().equals(publisher.getId())) {
+            throw new IllegalArgumentException(
+                    "只有原提交者才能修正兼容性声明"
+            );
+        }
+
+        if (newSupportStatus == null || newSourceType == null) {
+            throw new IllegalArgumentException(
+                    "兼容结论和声明来源不能为空"
+            );
+        }
+
+        this.supportStatus = newSupportStatus;
+        this.sourceType = newSourceType;
+        this.evidenceUrl = normalizeOptional(newEvidenceUrl);
+
+        this.reviewStatus = ClaimReviewStatus.PENDING;
+        this.reviewedBy = null;
+        this.reviewedAt = null;
     }
 
     public Long getId() {
@@ -155,5 +207,13 @@ public class CompatibilityClaim {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    private String normalizeOptional(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.trim();
     }
 }

@@ -61,8 +61,6 @@ public class PublisherService {
 
     /**
      * 注册插件。
-     *
-     * 插件初始状态由 PluginCatalogService 强制设置为 DRAFT。
      */
     @Transactional
     public PublisherPluginResponse registerPlugin(
@@ -89,6 +87,52 @@ public class PublisherService {
         );
 
         return PublisherPluginResponse.from(saved);
+    }
+
+    /**
+     * 修正审核材料不足的插件。
+     *
+     * 仅允许修改本人 INSUFFICIENT 状态的插件。
+     * 修改后仍保持 INSUFFICIENT，必须显式重新提交审核。
+     */
+    @Transactional
+    public PublisherPluginResponse updateInsufficientPlugin(
+            CurrentUser currentUser,
+            Long pluginId,
+            PublisherPluginUpdateRequest request
+    ) {
+        requirePublisher(currentUser);
+        Objects.requireNonNull(request, "插件修改请求不能为空");
+
+        Plugin plugin = requireOwnedPlugin(currentUser, pluginId);
+
+        if (plugin.getStatus() != PluginStatus.INSUFFICIENT) {
+            throw new IllegalArgumentException(
+                    "只有 INSUFFICIENT 状态的插件才能通过此接口修正"
+            );
+        }
+
+        if (pluginRepository.existsByRepoUrlNormAndNameAndIdNot(
+                request.repoUrlNorm(),
+                request.name(),
+                pluginId
+        )) {
+            throw new IllegalArgumentException(
+                    "相同规范化仓库地址和插件名称的记录已经存在"
+            );
+        }
+
+        plugin.setName(request.name().trim());
+        plugin.setAuthorPrefix(normalizeOptional(request.authorPrefix()));
+        plugin.setPackageName(normalizeOptional(request.packageName()));
+        plugin.setRepoUrl(request.repoUrl().trim());
+        plugin.setRepoUrlNorm(request.repoUrlNorm().trim());
+        plugin.setSummary(normalizeOptional(request.summary()));
+        plugin.setDescription(normalizeOptional(request.description()));
+
+        return PublisherPluginResponse.from(
+                pluginRepository.save(plugin)
+        );
     }
 
     /**
@@ -161,8 +205,6 @@ public class PublisherService {
             Long pluginVersionId
     ) {
         requirePublisher(currentUser);
-
-        // 必须先检查版本归属，不能只凭 ID 直接查询。
         requireOwnedPluginVersion(currentUser, pluginVersionId);
 
         return dependencyRepository
@@ -180,8 +222,6 @@ public class PublisherService {
             Long pluginVersionId
     ) {
         requirePublisher(currentUser);
-
-        // 不存在和不属于当前发布者统一按 404 处理。
         requireOwnedPluginVersion(currentUser, pluginVersionId);
 
         return claimRepository
@@ -210,6 +250,9 @@ public class PublisherService {
 
     /**
      * 为自己的插件版本提交 DSH 兼容性声明。
+     *
+     * 若相同版本组合已有 INSUFFICIENT 声明，
+     * CompatibilityClaimService 会更新原声明并恢复 PENDING。
      */
     @Transactional
     public PublisherClaimResponse registerClaim(
@@ -270,9 +313,8 @@ public class PublisherService {
     /**
      * 登记两个自己拥有的插件版本之间的人工关系。
      *
-     * A、B 两个版本都必须属于当前发布者。
-     * 关系排序、去重、MANUAL 来源和 PENDING 状态
-     * 继续由 CompatibilityRelationService 负责。
+     * 若关系已被标记 INSUFFICIENT，
+     * CompatibilityRelationService 会修正原记录并恢复 PENDING。
      */
     @Transactional
     public PublisherRelationResponse registerRelation(
@@ -305,28 +347,18 @@ public class PublisherService {
         return PublisherRelationResponse.from(saved);
     }
 
-    /**
-     * 校验当前用户是否为发布者。
-     *
-     * 不在这里重新查询用户状态：
-     * JwtAuthenticationFilter 已经在每次请求时
-     * 从数据库重新加载用户并检查 ACTIVE 状态。
-     */
     private void requirePublisher(CurrentUser currentUser) {
         if (currentUser == null
                 || currentUser.userId() == null
                 || currentUser.role() == null
-                || currentUser.role().name().equals("PUBLISHER") == false) {
-            throw new AccessDeniedException("仅发布者可以访问该接口");
+                || currentUser.role() !=
+                   com.risk.dshr.entity.enums.UserRole.PUBLISHER) {
+            throw new AccessDeniedException(
+                    "仅发布者可以访问该接口"
+            );
         }
     }
 
-    /**
-     * 查询插件并检查归属。
-     *
-     * 不存在和不属于当前用户统一返回 404，
-     * 避免泄漏其他发布者的资源是否存在。
-     */
     private Plugin requireOwnedPlugin(
             CurrentUser currentUser,
             Long pluginId
@@ -346,9 +378,6 @@ public class PublisherService {
                 );
     }
 
-    /**
-     * 查询插件版本并检查其所属插件的发布者。
-     */
     private PluginVersion requireOwnedPluginVersion(
             CurrentUser currentUser,
             Long pluginVersionId
@@ -367,5 +396,13 @@ public class PublisherService {
                 .orElseThrow(() ->
                         new EntityNotFoundException("未找到该插件版本")
                 );
+    }
+
+    private String normalizeOptional(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.trim();
     }
 }
