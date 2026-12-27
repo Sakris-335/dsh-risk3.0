@@ -53,10 +53,11 @@
 - 20.1-D 浏览器 E2E（核心流程完成）：在真实 Chromium 中验证 Vite 5173 + E2E 后端 8080 的登录/重定向/退出/篡改 JWT 跳转、插件检索与详情、发布者工作台创建插件/版本/依赖/声明、管理员宿主版本创建/归档/恢复、账号创建、审核中心任务 27 插件审批、宿主 97.0.0-ui-e2e 触发确认请求并提交 SUPPORTED、分析列表/详情、冲突候选证据、审计动作筛选；发布者/管理员越权页面提示符合预期；Console 无应用 JS 异常。发现未登录首页仍显示管理员统计不可用文案；已用 `113cbe2` 修复（dashboard 增加 getPublicStatistics，HomeView 按身份调用），浏览器复验 guest 显示公开统计、admin 显示管理员统计，旧文案消失；type-check/build 通过。浏览器扩展缺少文件 URL 访问权限，UI 上传导入未复验；宿主编辑、账号重置/禁用、UI 启动分析、UI 声明/冲突审核、审计详情抽屉等待补测。
 - 20.1-E 方向（规划，待代码）：ChatGPT 建议 20.1-D 按“核心通过、部分管理 UI 待补测”收尾；20.1-E1 优先实现访客组合检查（服务端限流、匿名不保存历史/不产生审计、不伪造用户、保持准入与登录用户路径不变；前端访客检查与临时报告），再处理审核历史分页、INSUFFICIENT 闭环、导入批次历史/错误明细 P1；真实 3935 条数据作为独立验收条件。已向 ChatGPT 发出 E1 完整实现要求。
 - 20.1-E1-A 后端：SecurityConfig 仅放行匿名 POST `/api/v1/compatibility/check`，Controller 按认证主体分流；Service 拆分 `checkAndSave`/`checkWithoutSave`；匿名 `recordId` 为 null；新增单 JVM IP 固定窗口限流（默认 10 次/60 秒，环境变量可覆盖）；无数据库改动。test-compile BUILD SUCCESS；定向测试 7 项通过；全量 564 项通过；真 HTTP（MAX=2）验证匿名 200/recordId null、第三次 429、无效 Token 401、匿名不新增记录（0→0）、登录检查 200/recordId 非空、记录 0→1。机械修复：Controller 返回类型改为 `ResponseEntity<ApiResponse<?>>` 以兼容错误体；已记录需向 ChatGPT 披露。commit `1de21ef`。
+- 20.1-E1-B 前端：`types/api.ts` 中 CombinationCheckResult.recordId 可空；新增 `utils/guest-check-report.ts`（sessionStorage 临时报告）与 `GuestCheckReportView.vue`；`api/compatibility.ts`、`api/http.ts`、`router/index.ts`、`CompatibilityCheckView.vue` 调整匿名入口、访客报告、401/429 提示；登录报告/历史页不改。`npm run type-check`、`npm run build` 均成功。浏览器：访客检查页显示“访客模式 · 无需登录”，提交进入 `/compatibility/report/guest`，无 recordId/无持久化记录，刷新恢复、新标签页无报告，历史 1→1；管理员登录显示“登录模式 · 保存检查历史”，提交进入 `/compatibility/report/2`，历史 1→2；Console 无应用 JS 异常。匿名限流 429/无效 Token 401 已在后端 HTTP 冒烟验证，未重复浏览器路径。commit `1b1dea2`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1-A 后端已完成，全量 564 项通过；下一步 20.1-E1-B 前端访客检查，随后 P1 缺口与最终回归。当前 ChatGPT 对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上一对话「Vue 3 前端」上下文已满归档，旧「MySQL集成测试」已归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B 已完成，全量 564 项通过；下一步 P1（审核历史分页、INSUFFICIENT 闭环、导入批次历史/错误明细）与最终回归。当前 ChatGPT 对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上一对话「Vue 3 前端」上下文已满归档，旧「MySQL集成测试」已归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。

@@ -20,9 +20,11 @@
 - 20.1-B 认证/权限边界（2026-12-27）：新增 `scripts/e2e/Invoke-AuthBoundary.ps1`，真实 HTTP **23 项 PASS（无 ACTIVE 宿主时自动创建）**；也验证了宿主已存在时 22 项 PASS 的复用分支。覆盖公开接口匿名访问、管理员/发布者双向 403、缺失/错误/篡改 JWT 401、密码重置后旧 JWT 401、禁用后旧 JWT 401、禁用账号无法重新登录 401。无产品代码改动、无新增测试。
 - 20.1-C 业务闭环（2026-12-27）：新增 `Invoke-BusinessClosure.ps1`，真实 HTTP **91 项全部 PASS**。完整样例批次 1 重复上传返回原批次；混合导入批次 2 为 PARTIAL（成功 1/跳过 1/失败 1/总数 3）；按指定批次启动部分批次任务 2 与完整样例任务 3，均 COMPLETED；冲突候选 2 审核后 VERIFIED，审核任务 APPROVED/审核人/时间同步；生产者与插件/版本/依赖/声明审查链一致；发布者二读取发布者一资源均 404；按动作/对象类型/对象 ID/操作者/时间筛选审计通过。无产品代码改动、无新增 Java 测试。
 - 20.1-D 浏览器 E2E（核心流程完成，2026-12-27）：真实 Chromium 访问 Vite 5173 + E2E 后端 8080。已验证未登录访问 /history、/admin、/publisher 跳转登录；管理员登录后访问 /login 回首页；退出登录；篡改 localStorage JWT 后 API 401、Token 清除并跳转 `/login?redirect=/publisher`；插件检索/搜索/空结果/详情/版本/依赖；发布者账号创建、插件 11 提交审核、版本 1.0.0、依赖登记、兼容声明；审核中心任务 27 插件审核通过；宿主版本 98.0.0-ui-e2e 创建/归档/恢复；宿主 97.0.0-ui-e2e 创建后在确认页出现请求并提交 SUPPORTED（声明待审核）；分析列表/详情、冲突候选 2 查询及 MUS 证据、审计列表与动作筛选。Console 未见应用 JS 异常。**发现并修复：未登录首页原先使用管理员统计回退文案；commit `113cbe2` 改为调用公开 `/api/v1/stats/overview`。修复后真实浏览器复验：未登录显示公开统计（已发布插件 3/有效版本 3/已审核声明 2/有效关系 0），管理员登录后仍显示管理员统计（插件总数 11/已发布 3/待审核任务 22 等），旧提示消失。** 浏览器文件上传仍被扩展文件 URL 权限阻止；宿主编辑、账号重置/禁用、UI 启动分析、UI 声明/冲突审核、审计详情抽屉未全部手工复验（API 已覆盖）；20.1-D 结论为核心浏览器 E2E 通过、部分 UI 场景待补测。
-- 20.1-E 验收方向（ChatGPT 2026-12-27 建议）：20.1-D 可收尾为“核心通过、部分管理 UI 待补测”。20.1-E 优先实现 **20.1-E1 访客组合检查**：服务端限流、匿名不保存检查历史/不产生用户审计/不伪造用户、保持全部准入规则与登录用户路径不变；前端允许访客检查并展示临时报告，不暴露历史查询。后续 P1：审核历史分页、INSUFFICIENT 完整闭环、导入批次历史/错误明细；真实 3935 条数据作为独立数据验收条件。
+- 20.1-E 验收方向（ChatGPT 2026-12-27 建议）：20.1-D 可收尾为“核心通过、部分管理 UI 待补测”。20.1-E 优先实现 **20.1-E1 访客组合检查**：服务端限流、匿名不保存检查历史/不产生用户审计/不伪造用户、保持全部准入规则与登录用户路径不变；前端允许访客检查并展示临时报告，不暴露历史查询。后续 P1：审核历史分页、INSUFFICIENT 完整闭环、导入批次历史/错误明细；真实 3935 条数据作为独立数据验收条件。现 E1-A/E1-B 均已完成并验证。
 - 20.1-E1-A 后端已完成并推送：`SecurityConfig` 仅对 `POST /api/v1/compatibility/check` 放行匿名；Controller 按服务端认证主体分流；`CombinationCompatibilityCheckService` 拆分 `checkAndSave`/`checkWithoutSave`；匿名响应的 `recordId` 为 null；新增单 JVM 内存 IP 固定窗口限流 `AnonymousCheckRateLimiter`（配置 `app.compatibility.anonymous-rate-limit.max-requests/window-seconds`，默认 10 次/60 秒）；未修改数据库结构。测试：test-compile BUILD SUCCESS；定向 7 项通过；全量 564 项通过；真实 HTTP 验证（MAX=2）：无效 Token→401；匿名→200/recordId null；匿名第二次→200；第三次→429；匿名不新增检查历史（0→0）；登录 Token→200/recordId 非空；历史 0→1。编译机械修复已披露：Controller 方法返回类型由 `ResponseEntity<ApiResponse<CombinationCheckResponse>>` 改为 `ResponseEntity<ApiResponse<?>>` 以容纳 401/429/503 错误体。
+- 20.1-E1-B 前端已完成并推送：`types/api.ts` 将 `CombinationCheckResult.recordId` 改为 `number | null`；新增 `utils/guest-check-report.ts`（sessionStorage 临时报告）、`GuestCheckReportView.vue`；`api/compatibility.ts` 与 `api/http.ts` 处理匿名/401/429 边界；`router/index.ts` 允许 `/compatibility/check` 匿名访问并新增 `/compatibility/report/guest`；`CompatibilityCheckView.vue` 区分访客/登录模式。验证：`npm run type-check` 成功、`npm run build` 成功；浏览器访客路径打开检查页显示“访客模式 · 无需登录”，提交后进入 `/compatibility/report/guest`，显示 SAT/UNKNOWN 和无持久化记录，刷新报告仍在，新标签页报告为空，检查历史保持 1→1；管理员登录后进入“登录模式 · 保存检查历史”，提交进入 `/compatibility/report/2` 并显示记录 ID，历史 1→2；Console 无应用 JS 异常。429/无效 Token 的浏览器路径未重复，已由后端 HTTP 冒烟验证。开发服务器已停止。
 - 最近提交（均已推送）：
+  - `1b1dea22`：20.1-E1-B 前端访客组合检查与临时报告（type-check/build 通过；匿名/登录浏览器双路径验证通过）
   - `1de21ef`：20.1-E1-A 访客组合检查后端（匿名端点、服务端限流、计算/保存解耦、匿名 recordId null、安全检查测试更新、限流测试新增；全量 564 通过）
   - `113cbe2`：20.1-D 修复未登录首页公开统计（`dashboard.ts` 增加 `getPublicStatistics()`；`HomeView.vue` 未登录调用公开统计、已登录仍用管理员统计；guest/admin 两种身份浏览器复验通过；npm type-check/build 通过）
   - `872c09b`：20.1-C 业务闭环 E2E 脚本（`Invoke-BusinessClosure.ps1`、README 更新；审计时间窗按修正改为前 1 天至后 1 天；UTF-8 BOM/PS5.1 兼容）
@@ -126,8 +128,8 @@
 1. 首次管理员尚未在本机数据库创建（需要通过环境变量显式初始化，方式见下）；历史测试用户密码不是 BCrypt，不能直接登录新接口。
 2. JWT 会话版本机制已完成（V20）：管理员重置密码/禁用账号后旧 JWT 失效；历史无 ver 的 JWT 被拒绝。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
-4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1-A 访客组合检查后端已完成，等待 E1-B 前端（访客入口/报告/路由）。可选 AI 抽取仍待开发。
-5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D、20.1-E1-A 完成；下一步 20.1-E1-B 前端访客检查，随后评审历史/INSUFFICIENT/导入批次 P1 与真实数据验收。
+4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1 访客组合检查 A/B 均已完成并验证。可选 AI 抽取仍待开发。
+5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D、20.1-E1 完成；下一步 P1：审核历史分页、INSUFFICIENT 闭环、导入批次历史/错误明细与真实数据验收。
 6. 20.0-B 已补公开插件检索/详情/依赖与公开生态统计 API，前端插件检索/详情页已接入；20.1-A 已用真实登录态管理员/发布者临时账号验证核心接口。
 7. 数据库迁移：已建立 audit_log、review_task、导入/分析/宿主确认/JWT 版本等手工迁移脚本（V14-V20）；本次 `dsh_risk3_e2e` 使用 Hibernate `ddl-auto=update` 自动建表未执行 V14-V20，后续需整理完整正式迁移方案并验证全新库。
 8. 脚本/环境缺口：本机没有 PowerShell 7（pwsh），已改用 Windows PowerShell 5.1 兼容版本；20.1-B 脚本会自动种子 ACTIVE 宿主版本，全新库可先运行它再运行完整冒烟；`Start-LocalE2E.ps1` 仍为交互式，本次后端是用等价环境变量手工启动验证的。浏览器扩展未开启“Allow access to file URLs”，UI 文件上传测试被阻止（需用户在浏览器扩展设置中开启后再复验）。
@@ -154,6 +156,7 @@
 - 20.0-H 无新增测试、无后端变更；仅执行后端 test-compile 与前端 type-check/build。
 - 20.0-I 无新增测试；后端新增审计 targetType 筛选并同步既有测试；最新全量 561 通过。
 - 20.1-E1-A 新增/更新：AnonymousCheckRateLimiterTest 2 项；CombinationCheckSecurityTest 更新为 5 项；最新全量 564 通过（2026-12-27）。
+- 20.1-E1-B：前端无自动化测试；`npm run type-check` 与 `npm run build` 均成功；真实浏览器完成匿名检查/临时报告/刷新/新标签/登录保存双路径验证。
 - 20.1-A 不新增后端测试；真实 API 冒烟脚本 32 项全部 PASS（详见上方）。
 - 20.1-B 不新增后端测试；`Invoke-AuthBoundary.ps1` 真实 HTTP 23 项 PASS（自动种子分支；复用分支 22 项 PASS）。
 - 20.1-C 不新增后端测试；`Invoke-BusinessClosure.ps1` 真实 HTTP 91 项 PASS。
@@ -171,7 +174,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「认证权限边界测试」**：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （2026-12-27 新开；20.1-B、20.1-C、20.1-D 核心流程完成并验证；20.1-E1-A 后端完成并推送，等待 E1-B 前端/后续 P1）
+- **当前对话「认证权限边界测试」**：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （2026-12-27 新开；20.1-B、20.1-C、20.1-D 核心流程完成并验证；20.1-E1 A/B 完成并推送，等待 P1/最终验收安排）
 - 旧对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上下文已满归档；完成 20.0-A～I 全部页面与 20.1-A E2E 基线）
 - 旧对话「MySQL集成测试」：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （历史归档；完成 B4、M4 19.1、19.2、19.3、19.4；全量 558）
 - 旧对话「开发操作审计功能」：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （历史归档；18.1/18.2-A/B1/B2/B3 记录在此，因响应停滞已切换新对话）
