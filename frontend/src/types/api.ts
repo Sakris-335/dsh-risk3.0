@@ -312,6 +312,7 @@ export interface HostVersionConfirmation {
   status: string
   responseStatus?: string | null
   responseNote?: string | null
+  evidenceUrl?: string | null
   compatibilityClaimId?: number | null
   claimReviewStatus?: string | null
   createdAt: string

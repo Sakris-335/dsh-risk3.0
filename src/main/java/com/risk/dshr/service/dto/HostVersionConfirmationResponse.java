@@ -37,6 +37,8 @@ public record HostVersionConfirmationResponse(
 
         String responseNote,
 
+        String evidenceUrl,
+
         Long compatibilityClaimId,
 
         ClaimReviewStatus claimReviewStatus,
@@ -71,6 +73,7 @@ public record HostVersionConfirmationResponse(
                 request.getStatus(),
                 request.getResponseStatus(),
                 request.getResponseNote(),
+                claim == null ? null : claim.getEvidenceUrl(),
                 claim == null ? null : claim.getId(),
                 claim == null ? null : claim.getReviewStatus(),
                 request.getCreatedAt(),

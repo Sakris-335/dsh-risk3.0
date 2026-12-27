@@ -50,6 +50,12 @@ export interface PublisherRelationCreateRequest {
   evidenceUrl?: string
 }
 
+export interface HostVersionConfirmationResponseRequest {
+  decision: 'SUPPORTED' | 'UNSUPPORTED' | 'DEFER'
+  responseNote?: string
+  evidenceUrl?: string
+}
+
 export interface ReviewTask {
   id: number
   targetType: string
@@ -179,12 +185,32 @@ export function submitPublisherReview(
   )
 }
 
-// 20.0-F 使用：本批只提供入口，不在工作台内实现完整确认交互。
 export function getHostVersionConfirmations():
   Promise<HostVersionConfirmation[]> {
   return unwrap(
     http.get<ApiResponse<HostVersionConfirmation[]>>(
       '/publisher/host-version-confirmations'
+    )
+  )
+}
+
+/**
+ * 响应宿主新版本重新确认请求。
+ *
+ * SUPPORTED / UNSUPPORTED：
+ *   创建 RECONFIRM 来源的兼容性声明，并提交审核。
+ *
+ * DEFER：
+ *   暂不确认，保留请求以便之后再次响应。
+ */
+export function respondToHostVersionConfirmation(
+  requestId: number,
+  request: HostVersionConfirmationResponseRequest
+): Promise<HostVersionConfirmation> {
+  return unwrap(
+    http.post<ApiResponse<HostVersionConfirmation>>(
+      `/publisher/host-version-confirmations/${requestId}/response`,
+      request
     )
   )
 }
