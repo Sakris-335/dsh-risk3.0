@@ -64,10 +64,11 @@
 - 20.1-F2-A 后端：公开插件详情新增兼容声明/人工关系/冲突候选；只返回 VERIFIED 且公开有效的对象；Repository 增加公开范围查询与隐藏成员过滤；DTO 扩展并保留原字段。`test-compile` 成功；定向 8 项（PublicPluginDetailVisibilityTest 3 + PublicPluginCatalogServiceTest 5）通过；全量 579 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS；HTTP 插件 10 含 1 个兼容声明（claim 14），插件 11/8 返回空数组，非公开插件 12 为 404。commit `5e964a5`。
 - 20.1-F2-B 前端：`types/api.ts` 增加公开声明/关系/冲突/成员类型并扩展详情；`PluginDetailView.vue` 增加宿主兼容声明、人工插件关系、自动冲突候选分区与空状态，保留版本/依赖/仓库链接。`npm run type-check`、`npm run build` 成功；浏览器插件 10 详情显示兼容声明 1 条、人工关系/冲突候选空状态，Console 无应用 JS 异常（Element Plus underline 弃用 warning 不影响功能）。后端无改动，全量 579。commit `1ce7e01`。
 - 20.1-F3-A 后端：新增公开 `/api/v1/stats/constraints` 聚合统计（插件/版本覆盖、依赖解析/模块分布、已验证冲突/MUS、检查结论、最新正式算法性能、同名插件分组），SecurityConfig 放行 GET；多 Repository 聚合查询；DTO/服务/Controller。`test-compile` 成功；PublicStatisticsServiceTest 2 项通过；全量 581 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS；真实 HTTP overview/constraints 200，constraints 返回 expected fields；默认公开范围。commit `89b243e`。
+- 20.1-F3-B 前端：`types/api.ts` 新增 PublicConstraintStatistics 等类型；新增 `api/statistics.ts`；路由 `/statistics` 与侧边栏入口；`StatisticsView.vue` 使用 ECharts 展示统计与空状态。机械 TS 修复：进度 format 可选链（TS18047）。`npm run type-check`、`npm run build` 成功；浏览器 `/statistics` 显示公开数据与 3 个图表画布，Console 无应用异常；后端无改动，全量 581。commit `185311b`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2、20.1-E3 A/B、20.1-F1 A/B、20.1-F2 A/B、20.1-F3-A 已完成，全量 581 项通过；下一步 F3-B 统计前端、F4 M1 管理员插件管理、F5 M2/M5 管理补充、F6 数学回归测试、F7 文档/最终回归。当前 ChatGPT 对话「修复发布者待修正项」：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （上一对话「认证权限边界测试」上下文已满归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2、20.1-E3 A/B、20.1-F1 A/B、20.1-F2 A/B、20.1-F3 A/B 已完成，全量 581 项通过；下一步 F4 M1 管理员插件管理、F5 M2/M5 管理补充、F6 数学回归测试、F7 文档/最终回归。当前 ChatGPT 对话「修复发布者待修正项」：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （上一对话「认证权限边界测试」上下文已满归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
