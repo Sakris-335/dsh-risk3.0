@@ -27,6 +27,7 @@
 - 20.1-E2-B 前端与补充后端已完成并提交：`types/api.ts` 增加审核历史/意见类型；`AdminReviewView.vue` 改为状态分页历史视图（全部/待审核/已通过/已驳回/需要补充）及详情通过/驳回/标记不足；`api/admin-review-audit.ts`、`api/publisher.ts` 接入新接口；`PublisherWorkspaceView.vue` 增加审核意见/修正/重新提交入口；后端补 `GET /api/v1/publisher/reviews`（仅当前发布者本人任务）及对应 Service 方法。验证：后端 test-compile BUILD SUCCESS；`ReviewControllerIntegrationTest` 新增 1 项测试；全量 570 项通过；前端 type-check/build 成功。浏览器：管理员审核历史默认 31 条记录；任务 31 详情显示“标记材料不足”，UI 填写原因并标记成功（行变为需要补充 + 意见）；发布者工作台能看到任务 30/31 的不符原因并可打开插件修正对话框，保存修正并重新提交后插件 12 变为 PENDING、生成新任务 32；`/publisher/reviews` 返回 6 条本人任务。**发现并修复 UI 缺陷（提交 `1889cce`）：原来重新提交后旧 INSUFFICIENT 任务 30/31 仍显示为“待修正”且可点击；修复加入 `latestReviewTasks` + 目标当前状态判断 + 全部兼容性声明集合 `allClaims` + 跨版本声明定位。修复后浏览器复验：刷新 `/publisher/plugins` 不再出现“需要补充的材料”待办或旧任务按钮，插件 12 保持 PENDING；管理员历史仍保留 32:PENDING、31:INSUFFICIENT、30:INSUFFICIENT。**
 - 20.1-E3-A 导入批次查询与错误导出后端已完成：新增 `GET /api/v1/admin/metadata-imports`（分页、status 筛选）、批次详情、批次明细分页（status 筛选）、`/errors/export?format=csv|json`；`MetadataImportQueryService` 只读管理员权限；V23 手工索引；原有上传/幂等/组级事务未改。机械修复：将错误明细 JSON 使用的 Jackson 2 导入改为项目 Jackson 3（`tools.jackson.core.JacksonException`、`tools.jackson.databind.ObjectMapper`）。验证：test-compile BUILD SUCCESS；定向 `MetadataImportQueryControllerIntegrationTest` 4 + `MySqlMetadataImportIntegrationTest` 4 通过；全量 574 通过；E2E 库已执行 V23。HTTP：批次 2 条（1 COMPLETED、1 PARTIAL）；批次 2 details total=3 状态 FAILED/SKIPPED/IMPORTED；FAILED 1；CSV/JSON 均 200（text/csv/application/json）；匿名 401、发布者 403；page=-1/size=0/size=51→400；不存在批次→404。
 - 20.1-E3-B 前端已完成：`types/api.ts` 扩展 `MetadataImportBatch`（batchId/fileSha256/操作者）并新增 `MetadataImportDetail`；`api/admin-pipeline.ts` 接入批次历史、详情、明细分页/筛选、带 Token 的错误 CSV/JSON Blob 下载；`AdminImportView.vue` 保留原上传/汇总，新增批次历史表格、批次详情抽屉、插件组明细分页/状态筛选与下载按钮。机械 TS 修复：下载文件名 `match` 可选链处理（TS2532），在 `admin-pipeline.ts`。验证：`npm run type-check`、`npm run build` 成功；无新增后端/数据库改动。浏览器：管理员导入页显示 2 条批次历史；批次 2 详情抽屉显示文件/SHA/统计；批次状态筛选“部分成功”后 1 条；明细状态筛选“失败”后 1 条并显示错误码/字段路径/错误原因；下载 CSV 按钮触发生成且 Console 无应用错误；上传 UI 仍受浏览器扩展文件 URL 权限限制未复验。全量基线保持 574。
+- 20.1-F 最终缺口审查（ChatGPT，2026-12-27）：当前 P1 业务闭环已完成，但严格按规格书 v2.0 仍有产品差距，不能直接判为全部完成。必须收尾：F1/P02 检索增强（名称、作者、包名、仓库地址）、F2/P03 插件详情（兼容性声明、人工关系、自动冲突候选）、F3/P07 生态与算法统计页面与约束/MUS 统计接口（当前仅有 `/api/v1/stats/overview`）、F4/M1 管理员插件管理（下架、归属转移、审计）、F5/M2/M5 批量兼容声明与人工关系撤销、F6 数学回归（析取约束两两 SAT / 整体 UNSAT 用例）、F7 文档/最终回归。另有环境/验收条件：真实 3935 条数据、浏览器扩展文件上传权限、全新空库初始化与旧库升级迁移验证（V21/V22/V23）、账号注册方案确认。下一步从 20.1-F1 开始。
 - 最近提交（均已推送）：
   - `fcb8f03`：20.1-E3-B 前端导入批次历史/详情/明细/错误下载（type-check/build 通过；浏览器页面与筛选验证通过）
   - `2e3d302`：20.1-E3-A 导入批次历史查询与错误导出（MetadataImportQueryService/Controller、DTO、Repository 分页、V23 索引、4 项集成测试；全量 574 通过）
@@ -137,8 +138,8 @@
 1. 首次管理员尚未在本机数据库创建（需要通过环境变量显式初始化，方式见下）；历史测试用户密码不是 BCrypt，不能直接登录新接口。
 2. JWT 会话版本机制已完成（V20）：管理员重置密码/禁用账号后旧 JWT 失效；历史无 ver 的 JWT 被拒绝。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
-4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1 访客组合检查 A/B、20.1-E2 审核历史/INSUFFICIENT、20.1-E3 导入历史/错误导出前后端均已完成并验证。可选 AI 抽取仍待开发。
-5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D、20.1-E1、20.1-E2、20.1-E3 完成；进入最终验收与回归（真实 3935 条数据未提供，作为独立数据验收前置条件）。
+4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1 访客组合检查 A/B、20.1-E2 审核历史/INSUFFICIENT、20.1-E3 导入历史/错误导出前后端均已完成并验证。20.1-F 审计确认仍有 P02/P03/P07/M1/M2/M5 等规格缺口，不能直接视为规格全部完成。可选 AI 抽取仍待开发。
+5. 后续路线（2026-12-27 GPT 最终审计）：19.1–19.4、20.0-A～I、20.1-A～E 完成；下一步 20.1-F1（P02 检索增强）、F2（P03 详情增强）、F3（P07 统计页/接口）、F4（M1 管理员插件管理）、F5（M2/M5 管理补充）、F6（数学回归测试）、F7（文档/最终回归）；真实 3935 条数据、全新库/旧库迁移验证与浏览器上传权限作为独立验收/环境前置条件。
 6. 20.0-B 已补公开插件检索/详情/依赖与公开生态统计 API，前端插件检索/详情页已接入；20.1-A 已用真实登录态管理员/发布者临时账号验证核心接口。
 7. 数据库迁移：已建立 audit_log、review_task、导入/分析/宿主确认/JWT 版本等手工迁移脚本（V14-V20）；本次 `dsh_risk3_e2e` 使用 Hibernate `ddl-auto=update` 自动建表未执行 V14-V20，后续需整理完整正式迁移方案并验证全新库。
 8. 脚本/环境缺口：本机没有 PowerShell 7（pwsh），已改用 Windows PowerShell 5.1 兼容版本；20.1-B 脚本会自动种子 ACTIVE 宿主版本，全新库可先运行它再运行完整冒烟；`Start-LocalE2E.ps1` 仍为交互式，本次后端是用等价环境变量手工启动验证的。浏览器扩展未开启“Allow access to file URLs”，UI 文件上传测试被阻止（需用户在浏览器扩展设置中开启后再复验）。
@@ -187,7 +188,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「修复发布者待修正项」**：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （2026-12-27 新开；上一对话「认证权限边界测试」上下文已满归档；E2-B、E3 A/B 已验；等待最终验收/回归指示）
+- **当前对话「修复发布者待修正项」**：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （2026-12-27 新开；上一对话「认证权限边界测试」上下文已满归档；E2-B、E3 A/B 已验；已收到最终缺口审查，准备开始 20.1-F1）
 - 旧对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上下文已满归档；完成 20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2-A 与 E2-B 初版）
 - 旧对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上下文已满归档；完成 20.0-A～I 全部页面与 20.1-A E2E 基线）
 - 旧对话「MySQL集成测试」：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （历史归档；完成 B4、M4 19.1、19.2、19.3、19.4；全量 558）
