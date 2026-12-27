@@ -62,10 +62,11 @@
 - 20.1-F1-A 后端：公开插件检索新增 name/authorPrefix/packageName/repoUrl（组合 AND、keyword 跨字段 OR），公开范围仍固定 PUBLISHED，DTO 未扩展。test-compile 成功；PublicPluginCatalogServiceTest 5 项通过；全量 576 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS；HTTP 默认 3 条、各维度 1 条（ID 11）、keyword=e2e-test 2 条、组合 1/不匹配 0、非法分页 400。commit `4885f9c`。
 - 20.1-F1-B 前端：`api/plugins.ts` 与 `PluginListView.vue` 增加关键词、名称、作者前缀、包名、仓库地址输入及组合查询、重置、分页/空结果。`npm run type-check`、`npm run build` 成功；浏览器默认 3 条、keyword=e2e-ui 1 条、authorPrefix=e2e-test 2 条、name=UI+authorPrefix=e2e-test 0 条空结果提示、重置恢复；Console 无应用异常。后端无改动，全量 576。commit `c4e64e1`。
 - 20.1-F2-A 后端：公开插件详情新增兼容声明/人工关系/冲突候选；只返回 VERIFIED 且公开有效的对象；Repository 增加公开范围查询与隐藏成员过滤；DTO 扩展并保留原字段。`test-compile` 成功；定向 8 项（PublicPluginDetailVisibilityTest 3 + PublicPluginCatalogServiceTest 5）通过；全量 579 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS；HTTP 插件 10 含 1 个兼容声明（claim 14），插件 11/8 返回空数组，非公开插件 12 为 404。commit `5e964a5`。
+- 20.1-F2-B 前端：`types/api.ts` 增加公开声明/关系/冲突/成员类型并扩展详情；`PluginDetailView.vue` 增加宿主兼容声明、人工插件关系、自动冲突候选分区与空状态，保留版本/依赖/仓库链接。`npm run type-check`、`npm run build` 成功；浏览器插件 10 详情显示兼容声明 1 条、人工关系/冲突候选空状态，Console 无应用 JS 异常（Element Plus underline 弃用 warning 不影响功能）。后端无改动，全量 579。commit `1ce7e01`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2、20.1-E3 A/B、20.1-F1 A/B、20.1-F2-A 已完成，全量 579 项通过；下一步 F2-B 详情前端、F3 P07 统计、F4 M1 管理员插件管理、F5 M2/M5 管理补充、F6 数学回归测试、F7 文档/最终回归。当前 ChatGPT 对话「修复发布者待修正项」：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （上一对话「认证权限边界测试」上下文已满归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2、20.1-E3 A/B、20.1-F1 A/B、20.1-F2 A/B 已完成，全量 579 项通过；下一步 F3 P07 统计、F4 M1 管理员插件管理、F5 M2/M5 管理补充、F6 数学回归测试、F7 文档/最终回归。当前 ChatGPT 对话「修复发布者待修正项」：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （上一对话「认证权限边界测试」上下文已满归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
