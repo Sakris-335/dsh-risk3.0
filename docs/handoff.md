@@ -78,6 +78,7 @@
 2. JWT 尚未带密码/会话版本号；管理员重置密码后旧 JWT 不会立即失效（需后续单独实现会话失效机制）。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
 4. 待开发：可选 AI 抽取、Vue 3 前端、E2E 演示；审计已覆盖审核提交/审批/驳回/撤销关系、账号管理，其他业务操作审计可后续接入。
+5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析任务与候选冲突（A：AnalysisRun/ConstraintConflict/ConstraintConflictMember 实体、Repository、ImportBatchDetail.plugin_id 可追溯、V17 迁移；B：全量分析与 MUS 执行服务；C：管理员 API 与候选审核、ReviewTaskService 支持 CONSTRAINT_CONFLICT）；19.2 管理员宿主版本管理与公开列表；19.3 宿主新版本重新确认请求及发布者响应；19.4 JWT 会话版本机制；20.0 Vue 3 前端；20.1 前后端联调与 E2E。导入批次查询/错误下载列为运维便利功能，排在 M4 之后。
 5. 数据库迁移：已建立 audit_log 与 review_task 的新增字段/索引手工迁移脚本；其他表/历史库仍需完整正式迁移方案，当前多数测试依赖 ddl-auto=update。
 
 ## 最近测试数量（533）
