@@ -59,6 +59,66 @@ export interface PublicPluginDependency {
   parserVersion?: string | null
 }
 
+/**
+ * 已审核的公开宿主兼容声明。
+ * 对应后端 PublicCompatibilityClaimResponse。
+ */
+export interface PublicCompatibilityClaim {
+  id: number
+  pluginVersionId: number
+  pluginVersion: string
+  dshVersionId: number
+  dshVersion: string
+  supportStatus: 'SUPPORTED' | 'UNSUPPORTED' | 'UNKNOWN'
+  evidenceUrl?: string | null
+  reviewedAt?: string | null
+}
+
+/**
+ * 已审核的公开人工插件版本关系。
+ * 对应后端 PublicCompatibilityRelationResponse。
+ */
+export interface PublicCompatibilityRelation {
+  id: number
+  relationType: 'CONFLICT' | 'REQUIRES'
+  pluginVersionAId: number
+  pluginAName: string
+  pluginAVersion: string
+  pluginVersionBId: number
+  pluginBName: string
+  pluginBVersion: string
+  description?: string | null
+  evidenceUrl?: string | null
+  reviewedAt?: string | null
+}
+
+/**
+ * 自动发现的公开冲突候选成员。
+ * 对应后端 PublicConflictMemberResponse。
+ */
+export interface PublicConflictMember {
+  pluginVersionId: number
+  pluginName: string
+  pluginVersion: string
+  dependencyName: string
+  rawConstraintSnapshot: string
+  normalizedSnapshot?: string | null
+}
+
+/**
+ * 已审核且满足公开条件的自动冲突候选。
+ * 对应后端 PublicConflictCandidateResponse。
+ */
+export interface PublicConflictCandidate {
+  id: number
+  dependencyName: string
+  conflictType: 'EMPTY_INTERSECTION' | string
+  extractionType: 'REPRESENTATIVE_MUS' | string
+  memberCount: number
+  createdAt: string
+  members: PublicConflictMember[]
+}
+
 export interface PublicPluginVersion {
   id: number
   version: string
@@ -81,6 +141,15 @@ export interface PublicPluginDetail {
   createdAt: string
   updatedAt: string
   versions: PublicPluginVersion[]
+
+  /** 已审核的公开宿主兼容声明 */
+  compatibilityClaims: PublicCompatibilityClaim[]
+
+  /** 已审核的公开人工互斥/依赖关系 */
+  relations: PublicCompatibilityRelation[]
+
+  /** 已审核且满足公开条件的自动冲突候选 */
+  conflictCandidates: PublicConflictCandidate[]
 }
 
 export interface PublicStatistics {
