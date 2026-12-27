@@ -18,20 +18,39 @@ const router = useRouter()
 const loading = ref(false)
 const statisticsLoading = ref(false)
 
+// 检索条件
 const keyword = ref('')
+const name = ref('')
+const authorPrefix = ref('')
+const packageName = ref('')
+const repoUrl = ref('')
+
+// 分页
 const currentPage = ref(1)
 const pageSize = 10
 const total = ref(0)
 
+// 页面数据
 const plugins = ref<PublicPluginSummary[]>([])
 const statistics = ref<PublicStatistics | null>(null)
 
+// 统一清理检索条件，空字符串不提交给后端
+function normalizeSearchValue(value: string): string | undefined {
+  const normalized = value.trim()
+  return normalized || undefined
+}
+
+// 加载公开插件
 async function loadPlugins() {
   loading.value = true
 
   try {
     const result = await searchPublicPlugins({
-      keyword: keyword.value.trim() || undefined,
+      keyword: normalizeSearchValue(keyword.value),
+      name: normalizeSearchValue(name.value),
+      authorPrefix: normalizeSearchValue(authorPrefix.value),
+      packageName: normalizeSearchValue(packageName.value),
+      repoUrl: normalizeSearchValue(repoUrl.value),
       page: currentPage.value - 1,
       size: pageSize
     })
@@ -49,6 +68,7 @@ async function loadPlugins() {
   }
 }
 
+// 加载公开统计
 async function loadStatistics() {
   statisticsLoading.value = true
 
@@ -61,16 +81,31 @@ async function loadStatistics() {
   }
 }
 
+// 提交检索
 function handleSearch() {
   currentPage.value = 1
   loadPlugins()
 }
 
+// 重置检索条件
+function handleReset() {
+  keyword.value = ''
+  name.value = ''
+  authorPrefix.value = ''
+  packageName.value = ''
+  repoUrl.value = ''
+
+  currentPage.value = 1
+  loadPlugins()
+}
+
+// 切换分页
 function handlePageChange(page: number) {
   currentPage.value = page
   loadPlugins()
 }
 
+// 打开插件详情
 function openDetail(plugin: PublicPluginSummary) {
   router.push({
     name: 'PluginDetail',
@@ -97,6 +132,7 @@ onMounted(() => {
       </div>
     </section>
 
+    <!-- 公开统计 -->
     <section
       v-loading="statisticsLoading"
       class="public-statistics"
@@ -138,30 +174,94 @@ onMounted(() => {
       />
     </section>
 
+    <!-- 多条件检索 -->
     <section class="plugin-search-panel">
-      <el-input
-        v-model="keyword"
-        clearable
-        placeholder="输入插件名称进行检索"
-        size="large"
-        @keyup.enter="handleSearch"
-        @clear="handleSearch"
-      >
-        <template #append>
-          <el-button
-            :loading="loading"
-            @click="handleSearch"
-          >
-            <el-icon><Search /></el-icon>
-            搜索
-          </el-button>
-        </template>
-      </el-input>
+      <div class="search-panel-heading">
+        <h2>检索条件</h2>
+        <span>支持多个条件组合查询</span>
+      </div>
+
+      <div class="search-fields">
+        <div class="search-field search-field-keyword">
+          <label for="plugin-keyword">关键词</label>
+          <el-input
+            id="plugin-keyword"
+            v-model="keyword"
+            clearable
+            placeholder="名称、作者标识、包名或仓库地址"
+            @keyup.enter="handleSearch"
+          />
+        </div>
+
+        <div class="search-field">
+          <label for="plugin-name">插件名称</label>
+          <el-input
+            id="plugin-name"
+            v-model="name"
+            clearable
+            placeholder="输入插件名称"
+            @keyup.enter="handleSearch"
+          />
+        </div>
+
+        <div class="search-field">
+          <label for="plugin-author-prefix">作者前缀</label>
+          <el-input
+            id="plugin-author-prefix"
+            v-model="authorPrefix"
+            clearable
+            placeholder="输入作者标识"
+            @keyup.enter="handleSearch"
+          />
+        </div>
+
+        <div class="search-field">
+          <label for="plugin-package-name">包名</label>
+          <el-input
+            id="plugin-package-name"
+            v-model="packageName"
+            clearable
+            placeholder="输入插件包名"
+            @keyup.enter="handleSearch"
+          />
+        </div>
+
+        <div class="search-field">
+          <label for="plugin-repo-url">仓库地址</label>
+          <el-input
+            id="plugin-repo-url"
+            v-model="repoUrl"
+            clearable
+            placeholder="输入仓库地址或地址片段"
+            @keyup.enter="handleSearch"
+          />
+        </div>
+      </div>
+
+      <div class="search-actions">
+        <el-button
+          type="primary"
+          :loading="loading"
+          @click="handleSearch"
+        >
+          <el-icon><Search /></el-icon>
+          搜索
+        </el-button>
+
+        <el-button
+          :disabled="loading"
+          @click="handleReset"
+        >
+          <el-icon><RefreshLeft /></el-icon>
+          重置
+        </el-button>
+      </div>
 
       <div class="result-summary">
         共找到 {{ total.toLocaleString() }} 个公开插件
       </div>
 
+      <!-- 插件列表 -->
       <div
         v-loading="loading"
         class="plugin-list"
@@ -219,6 +319,7 @@ onMounted(() => {
         />
       </div>
 
+      <!-- 分页 -->
       <div
         v-if="total > pageSize"
         class="pagination-container"
@@ -234,6 +335,7 @@ onMounted(() => {
       </div>
     </section>
 
+    <!-- 公开目录范围说明 -->
     <el-alert
       class="catalog-notice"
       type="info"
@@ -241,7 +343,8 @@ onMounted(() => {
       show-icon
       title="目录数据说明"
     >
-      目录仅展示已发布插件及其有效版本。依赖声明是插件登记的元数据，
+      公开目录仅展示已发布插件及其有效版本，不展示待审核、草稿、
+      已驳回或已下架插件。依赖声明是插件登记的元数据，
       解析状态为 UNKNOWN 不代表依赖兼容或冲突。
     </el-alert>
   </div>
@@ -297,6 +400,53 @@ onMounted(() => {
   background: #fff;
   border: 1px solid var(--border-color);
   border-radius: 10px;
+}
+
+.search-panel-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.search-panel-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.search-panel-heading span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.search-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.search-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.search-field-keyword {
+  grid-column: 1 / -1;
+}
+
+.search-field label {
+  color: #59677a;
+  font-size: 13px;
+}
+
+.search-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
 }
 
 .result-summary {
@@ -386,6 +536,20 @@ onMounted(() => {
     grid-template-columns: 1fr 1fr;
   }
 
+  .search-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .search-field-keyword {
+    grid-column: auto;
+  }
+
+  .search-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
   .plugin-card {
     align-items: flex-start;
     flex-direction: column;
@@ -397,6 +561,10 @@ onMounted(() => {
 
   .plugin-search-panel {
     padding: 15px;
+  }
+
+  .search-actions {
+    justify-content: flex-start;
   }
 }
 </style>

@@ -11,6 +11,10 @@ import type {
 
 export interface PluginSearchParams {
   keyword?: string
+  name?: string
+  authorPrefix?: string
+  packageName?: string
+  repoUrl?: string
   page?: number
   size?: number
 }
