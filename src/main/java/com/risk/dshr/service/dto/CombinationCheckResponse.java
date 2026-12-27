@@ -13,9 +13,13 @@ import java.util.Map;
 /**
  * 组合检查响应。
  *
+ * recordId：
+ * - 登录用户：保存后的检查历史 ID；
+ * - 访客：null，表示本次检查没有生成历史记录。
+ *
  * algorithmStatus：纯版本约束算法状态。
  * hostCompatibility：指定 DSH 宿主版本的兼容性状态。
- * verdict：保存到检查历史中的综合结论。
+ * verdict：综合检查结论。
  */
 public record CombinationCheckResponse(
 

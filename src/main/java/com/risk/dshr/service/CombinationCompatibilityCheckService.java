@@ -14,8 +14,6 @@ import com.risk.dshr.entity.enums.ClaimSupportStatus;
 import com.risk.dshr.entity.enums.FindingSeverity;
 import com.risk.dshr.entity.enums.FindingType;
 import com.risk.dshr.entity.enums.PluginStatus;
-import com.risk.dshr.entity.enums.RelationStatus;
-import com.risk.dshr.entity.enums.RelationType;
 import com.risk.dshr.repository.CompatibilityRelationRepository;
 import com.risk.dshr.repository.DshVersionRepository;
 import com.risk.dshr.repository.PluginVersionRepository;
@@ -60,12 +58,6 @@ public class CombinationCompatibilityCheckService {
 
     private final CompatibilityClaimService compatibilityClaimService;
 
-    /**
-     * 仓库由 Spring 管理。
-     *
-     * 算法服务本身不注入，因为它需要使用每次请求动态生成的
-     * PluginConstraintIndex。
-     */
     private final CompatibilityRelationRepository compatibilityRelationRepository;
 
     private final CheckRecordService checkRecordService;
@@ -93,19 +85,50 @@ public class CombinationCompatibilityCheckService {
     }
 
     /**
-     * 执行插件组合兼容性检查并保存历史记录。
+     * 登录用户检查入口：执行计算并保存完整检查历史。
      */
     @Transactional
     public CombinationCheckResponse checkAndSave(
             CombinationCheckRequest request
     ) {
+        validateRequest(request, true);
+
+        return executeCheck(request, true);
+    }
+
+    /**
+     * 访客检查入口：执行相同计算，但不保存历史。
+     *
+     * 为避免调用方误用，此入口拒绝任何非空 userId。
+     */
+    @Transactional(readOnly = true)
+    public CombinationCheckResponse checkWithoutSave(
+            CombinationCheckRequest request
+    ) {
+        validateRequest(request, false);
+
+        return executeCheck(request, false);
+    }
+
+    /**
+     * 两种身份共用的唯一计算流程。
+     *
+     * persist=true：登录用户，保存快照和历史。
+     * persist=false：访客，只返回当前计算结果。
+     */
+    private CombinationCheckResponse executeCheck(
+            CombinationCheckRequest request,
+            boolean persist
+    ) {
         long startNanos = System.nanoTime();
 
-        validateRequest(request);
+        SysUser user = null;
 
-        SysUser user = sysUserRepository.findById(request.userId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("用户不存在"));
+        if (persist) {
+            user = sysUserRepository.findById(request.userId())
+                    .orElseThrow(() ->
+                            new IllegalArgumentException("用户不存在"));
+        }
 
         DshVersion dshVersion =
                 dshVersionRepository.findById(request.dshVersionId())
@@ -142,6 +165,12 @@ public class CombinationCompatibilityCheckService {
             );
         }
 
+        /*
+         * 保持原有正式检测准入规则：
+         * 1. 插件版本必须 ACTIVE；
+         * 2. 必须关联插件主体；
+         * 3. 插件主体必须 PUBLISHED。
+         */
         for (Long pluginVersionId : requestedIds) {
             PluginVersion pluginVersion =
                     pluginVersionMap.get(pluginVersionId);
@@ -174,10 +203,7 @@ public class CombinationCompatibilityCheckService {
                 new LinkedHashSet<>(requestedIds);
 
         /*
-         * 第一步：使用本次请求的插件版本 ID 构建约束索引。
-         *
-         * 这个 index 不能作为单例 Bean 注入，
-         * 因为不同请求的插件选择不同。
+         * 第一步：构建本次请求专属的约束索引。
          */
         PluginConstraintIndex constraintIndex =
                 dependencyConstraintService.buildIndex(
@@ -185,9 +211,7 @@ public class CombinationCompatibilityCheckService {
                 );
 
         /*
-         * 第二步：只收集依赖约束方面的未知原因。
-         *
-         * 这些原因会影响 CSP 算法状态。
+         * 第二步：收集依赖约束方面的未知原因。
          */
         List<String> dependencyUnknownReasons =
                 new ArrayList<>(
@@ -198,9 +222,7 @@ public class CombinationCompatibilityCheckService {
 
         /*
          * 第三步：评估宿主兼容性。
-         *
-         * 宿主声明未知与依赖约束未知是两个不同维度。
-         * 宿主未知不传入 CompatibilityCheckRequest。
+         * 只有 VERIFIED 声明参与判断。
          */
         List<CompatibilityClaim> claims =
                 compatibilityClaimService.findClaimsByDshVersion(
@@ -214,12 +236,8 @@ public class CombinationCompatibilityCheckService {
                 );
 
         /*
-         * 第四步：创建本次请求专属的算法服务。
-         *
-         * 关键修复：
-         * 1. 使用本次请求构建的 constraintIndex；
-         * 2. 使用 Spring 注入的真实 relationRepository；
-         * 3. 不要求 CompatibilityCheckService 注册为 Spring Bean。
+         * 第四步：执行组合约束算法。
+         * 算法服务使用本次请求的 constraintIndex 和真实关系仓库。
          */
         PluginSelection selection =
                 new PluginSelection(
@@ -243,10 +261,7 @@ public class CombinationCompatibilityCheckService {
                 );
 
         /*
-         * 第五步：合并两类未知原因用于响应。
-         *
-         * 算法结果只反映 CSP 层面的状态；
-         * response.unknownReasons 同时反映依赖和宿主未知信息。
+         * 第五步：合并未知原因。
          */
         Set<String> allUnknownReasons =
                 new LinkedHashSet<>(dependencyUnknownReasons);
@@ -264,6 +279,9 @@ public class CombinationCompatibilityCheckService {
 
         /*
          * 第六步：整理算法发现和宿主发现。
+         *
+         * findingInputs 仅用于登录用户保存记录。
+         * 访客计算时只在内存中构建，不会持久化。
          */
         List<Finding> findings = new ArrayList<>();
 
@@ -283,7 +301,7 @@ public class CombinationCompatibilityCheckService {
         );
 
         /*
-         * 第七步：计算综合历史结论。
+         * 第七步：计算综合结论。
          */
         CheckVerdict verdict = determineVerdict(
                 algorithmResult,
@@ -294,46 +312,50 @@ public class CombinationCompatibilityCheckService {
                 (System.nanoTime() - startNanos) / 1_000_000L;
 
         /*
-         * 第八步：构建快照。
+         * 第八、九步：只有登录用户生成快照并保存历史。
+         *
+         * 访客路径不会调用 CheckRecordService，
+         * 不会生成 CheckRecord，也不会获得 recordId。
          */
-        String inputSnapshot = serialize(
-                buildInputSnapshot(
-                        request,
-                        pluginVersions,
-                        dshVersion
-                )
-        );
+        CheckRecord savedRecord = null;
 
-        String constraintSnapshot = serialize(
-                buildConstraintSnapshot(
-                        constraintIndex,
-                        dependencyUnknownReasons,
-                        hostEvaluation,
-                        algorithmResult.getStatus().name()
-                )
-        );
+        if (persist) {
+            String inputSnapshot = serialize(
+                    buildInputSnapshot(
+                            request,
+                            pluginVersions,
+                            dshVersion
+                    )
+            );
 
-        /*
-         * 第九步：保存历史记录。
-         */
-        CheckRecord savedRecord =
-                checkRecordService.saveCheckRecord(
-                        new CheckRecordService.SaveCheckRecordRequest(
-                                user.getId(),
-                                dshVersion.getId(),
-                                requestedIds,
-                                verdict,
-                                PARSER_VERSION,
-                                ALGORITHM_VERSION,
-                                inputSnapshot,
-                                constraintSnapshot,
-                                durationMs,
-                                findingInputs
-                        )
-                );
+            String constraintSnapshot = serialize(
+                    buildConstraintSnapshot(
+                            constraintIndex,
+                            dependencyUnknownReasons,
+                            hostEvaluation,
+                            algorithmResult.getStatus().name()
+                    )
+            );
+
+            savedRecord =
+                    checkRecordService.saveCheckRecord(
+                            new CheckRecordService.SaveCheckRecordRequest(
+                                    user.getId(),
+                                    dshVersion.getId(),
+                                    requestedIds,
+                                    verdict,
+                                    PARSER_VERSION,
+                                    ALGORITHM_VERSION,
+                                    inputSnapshot,
+                                    constraintSnapshot,
+                                    durationMs,
+                                    findingInputs
+                            )
+                    );
+        }
 
         return new CombinationCheckResponse(
-                savedRecord.getId(),
+                savedRecord == null ? null : savedRecord.getId(),
                 algorithmResult.getStatus(),
                 hostEvaluation.hostCompatibility(),
                 verdict,
@@ -348,15 +370,22 @@ public class CombinationCompatibilityCheckService {
     }
 
     private void validateRequest(
-            CombinationCheckRequest request
+            CombinationCheckRequest request,
+            boolean persist
     ) {
         if (request == null) {
             throw new IllegalArgumentException("检查请求不能为空");
         }
 
-        if (request.userId() == null || request.userId() <= 0) {
+        if (persist) {
+            if (request.userId() == null || request.userId() <= 0) {
+                throw new IllegalArgumentException(
+                        "登录用户 ID 不能为空且必须为正整数"
+                );
+            }
+        } else if (request.userId() != null) {
             throw new IllegalArgumentException(
-                    "用户 ID 不能为空且必须为正整数"
+                    "访客检查不能指定用户 ID"
             );
         }
 
@@ -697,9 +726,6 @@ public class CombinationCompatibilityCheckService {
 
         /*
          * 算法层未知原因。
-         *
-         * 这里只会包含依赖约束层面的未知原因，
-         * 不会包含宿主兼容性未知原因。
          */
         if (result.getUnknownReasons() != null) {
             for (String reason : result.getUnknownReasons()) {
@@ -771,7 +797,6 @@ public class CombinationCompatibilityCheckService {
 
     /**
      * 历史记录综合结论映射。
-     *
      * 宿主不支持不会伪装成 CSP UNSAT。
      */
     private CheckVerdict determineVerdict(
@@ -861,7 +886,6 @@ public class CombinationCompatibilityCheckService {
 
         snapshot.put("parserVersion", PARSER_VERSION);
         snapshot.put("algorithmVersion", ALGORITHM_VERSION);
-        // 独立保存纯版本约束算法状态，不能从综合 verdict 反推。
         snapshot.put("algorithmStatus", algorithmStatus);
 
         List<Map<String, Object>> constraints =

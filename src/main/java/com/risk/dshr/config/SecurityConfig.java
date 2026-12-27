@@ -61,6 +61,18 @@ public class SecurityConfig {
                         ).permitAll()
 
                         /*
+                         * 组合兼容性检查允许访客执行。
+                         *
+                         * 是否允许匿名请求、是否限流、
+                         * 是否保存历史由 Controller 和 Service
+                         * 分别执行服务端控制。
+                         */
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/compatibility/check"
+                        ).permitAll()
+
+                        /*
                          * 公开宿主版本及已审核兼容性声明。
                          */
                         .requestMatchers(

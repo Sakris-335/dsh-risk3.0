@@ -7,9 +7,15 @@ import jakarta.validation.constraints.Size;
 import java.util.HashSet;
 import java.util.List;
 
+/**
+ * 组合检查服务内部请求。
+ *
+ * userId：
+ * - 登录用户保存历史时必须有值；
+ * - 访客只计算、不保存时必须为 null。
+ */
 public record CombinationCheckRequest(
 
-        @NotNull(message = "userId 不能为空")
         Long userId,
 
         @NotNull(message = "dshVersionId 不能为空")
@@ -21,12 +27,6 @@ public record CombinationCheckRequest(
 
 ) {
 
-    /**
-     * 校验插件版本 ID 是否重复。
-     *
-     * 当 pluginVersionIds 为 null 时交由 @NotNull 处理，
-     * 避免重复产生无意义的校验错误。
-     */
     @AssertTrue(message = "pluginVersionIds 中不能包含重复的 ID")
     public boolean isPluginVersionIdsDistinct() {
         if (pluginVersionIds == null) {

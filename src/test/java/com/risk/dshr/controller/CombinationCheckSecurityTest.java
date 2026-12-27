@@ -1,16 +1,17 @@
 package com.risk.dshr.controller;
 
 import com.risk.dshr.entity.SysUser;
+import com.risk.dshr.entity.enums.CheckVerdict;
 import com.risk.dshr.entity.enums.UserRole;
 import com.risk.dshr.entity.enums.UserStatus;
 import com.risk.dshr.exception.GlobalExceptionHandler;
 import com.risk.dshr.repository.SysUserRepository;
+import com.risk.dshr.security.AnonymousCheckRateLimiter;
 import com.risk.dshr.security.JwtService;
 import com.risk.dshr.service.CombinationCompatibilityCheckService;
 import com.risk.dshr.service.dto.CombinationCheckRequest;
 import com.risk.dshr.service.dto.CombinationCheckResponse;
 import com.risk.dshr.semver.service.CompatibilityCheckResult;
-import com.risk.dshr.entity.enums.CheckVerdict;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,6 +49,9 @@ class CombinationCheckSecurityTest {
     @MockitoBean
     private CombinationCompatibilityCheckService
             combinationCompatibilityCheckService;
+
+    @MockitoBean
+    private AnonymousCheckRateLimiter anonymousCheckRateLimiter;
 
     @MockitoBean
     private JwtService jwtService;
@@ -78,7 +83,7 @@ class CombinationCheckSecurityTest {
         return user;
     }
 
-    private CombinationCheckResponse successResponse() {
+    private CombinationCheckResponse savedSuccessResponse() {
 
         return new CombinationCheckResponse(
                 1001L,
@@ -92,21 +97,50 @@ class CombinationCheckSecurityTest {
         );
     }
 
+    private CombinationCheckResponse visitorSuccessResponse() {
+
+        return new CombinationCheckResponse(
+                null,
+                CompatibilityCheckResult.Status.SAT,
+                CombinationCheckResponse.HostCompatibility.SUPPORTED,
+                CheckVerdict.SAT,
+                "组合兼容性检查完成",
+                List.of(),
+                List.of(),
+                10L
+        );
+    }
+
     @Test
-    void shouldRejectVisitorWithoutToken() throws Exception {
+    void shouldAllowVisitorWithoutSavingHistory() throws Exception {
+
+        when(anonymousCheckRateLimiter.isAllowed(anyString()))
+                .thenReturn(true);
+
+        when(combinationCompatibilityCheckService.checkWithoutSave(
+                any(CombinationCheckRequest.class)
+        )).thenReturn(visitorSuccessResponse());
 
         mockMvc.perform(post(CHECK_URL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson()))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.recordId").doesNotExist())
+                .andExpect(jsonPath("$.data.algorithmStatus").value("SAT"))
+                .andExpect(jsonPath("$.data.hostCompatibility")
+                        .value("SUPPORTED"));
+
+        verify(combinationCompatibilityCheckService)
+                .checkWithoutSave(any(CombinationCheckRequest.class));
 
         verify(combinationCompatibilityCheckService, never())
                 .checkAndSave(any(CombinationCheckRequest.class));
     }
 
     @Test
-    void shouldAllowPublisherWithValidToken() throws Exception {
+    void shouldAllowPublisherWithValidTokenAndSaveHistory()
+            throws Exception {
 
         when(jwtService.parseToken("valid-test-token"))
                 .thenReturn(
@@ -122,7 +156,7 @@ class CombinationCheckSecurityTest {
 
         when(combinationCompatibilityCheckService.checkAndSave(
                 any(CombinationCheckRequest.class)
-        )).thenReturn(successResponse());
+        )).thenReturn(savedSuccessResponse());
 
         mockMvc.perform(post(CHECK_URL)
                         .header(
@@ -132,7 +166,8 @@ class CombinationCheckSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.recordId").value(1001));
 
         org.mockito.ArgumentCaptor<CombinationCheckRequest> captor =
                 org.mockito.ArgumentCaptor.forClass(
@@ -146,6 +181,33 @@ class CombinationCheckSecurityTest {
                 10L,
                 captor.getValue().userId()
         );
+
+        verify(combinationCompatibilityCheckService, never())
+                .checkWithoutSave(any(CombinationCheckRequest.class));
+    }
+
+    @Test
+    void shouldRejectInvalidTokenInsteadOfDowngradingToVisitor()
+            throws Exception {
+
+        when(jwtService.parseToken("invalid-test-token"))
+                .thenThrow(new IllegalArgumentException("invalid token"));
+
+        mockMvc.perform(post(CHECK_URL)
+                        .header(
+                                "Authorization",
+                                "Bearer invalid-test-token"
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestJson()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+
+        verify(combinationCompatibilityCheckService, never())
+                .checkAndSave(any(CombinationCheckRequest.class));
+
+        verify(combinationCompatibilityCheckService, never())
+                .checkWithoutSave(any(CombinationCheckRequest.class));
     }
 
     @Test
@@ -179,6 +241,9 @@ class CombinationCheckSecurityTest {
 
         verify(combinationCompatibilityCheckService, never())
                 .checkAndSave(any(CombinationCheckRequest.class));
+
+        verify(combinationCompatibilityCheckService, never())
+                .checkWithoutSave(any(CombinationCheckRequest.class));
     }
 
     @Test
@@ -204,9 +269,13 @@ class CombinationCheckSecurityTest {
                         )
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson()))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
 
         verify(combinationCompatibilityCheckService, never())
                 .checkAndSave(any(CombinationCheckRequest.class));
+
+        verify(combinationCompatibilityCheckService, never())
+                .checkWithoutSave(any(CombinationCheckRequest.class));
     }
 }
