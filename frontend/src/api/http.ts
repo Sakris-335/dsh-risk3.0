@@ -5,6 +5,22 @@ import axios, {
 
 import { clearToken, getToken } from '../utils/token'
 
+export class ApiHttpError extends Error {
+  readonly status?: number
+  readonly code?: number
+
+  constructor(
+    message: string,
+    status?: number,
+    code?: number
+  ) {
+    super(message)
+    this.name = 'ApiHttpError'
+    this.status = status
+    this.code = code
+  }
+}
+
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
   timeout: 15000,
@@ -27,7 +43,7 @@ http.interceptors.request.use(
   (error: AxiosError) => Promise.reject(error)
 )
 
-// 响应拦截器：统一处理 HTTP 错误
+// 响应拦截器：保留 HTTP 状态，统一处理错误
 http.interceptors.response.use(
   response => response,
   (error: AxiosError<{ message?: string; code?: number }>) => {
@@ -41,10 +57,6 @@ http.interceptors.response.use(
       }
     }
 
-    if (status === 403) {
-      console.error('当前账号没有执行该操作的权限')
-    }
-
     const message =
       error.response?.data?.message ||
       (error.code === 'ECONNABORTED'
@@ -54,7 +66,11 @@ http.interceptors.response.use(
           : '请求失败，请稍后重试')
 
     return Promise.reject(
-      new Error(message)
+      new ApiHttpError(
+        message,
+        status,
+        error.response?.data?.code
+      )
     )
   }
 )

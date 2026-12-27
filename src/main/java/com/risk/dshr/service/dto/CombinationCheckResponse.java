@@ -5,19 +5,17 @@ import com.risk.dshr.entity.enums.FindingSeverity;
 import com.risk.dshr.entity.enums.FindingType;
 import com.risk.dshr.semver.service.CompatibilityCheckResult;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 组合检查响应。
  *
- * algorithmStatus：
- * 表示纯版本约束算法的结果。
- *
- * hostCompatibility：
- * 表示插件与指定 DSH 宿主版本之间的兼容性声明结果。
- *
- * verdict：
- * 表示保存到历史记录中的综合结论。
+ * algorithmStatus：纯版本约束算法状态。
+ * hostCompatibility：指定 DSH 宿主版本的兼容性状态。
+ * verdict：保存到检查历史中的综合结论。
  */
 public record CombinationCheckResponse(
 
@@ -39,17 +37,64 @@ public record CombinationCheckResponse(
 
 ) {
 
+    public CombinationCheckResponse {
+        unknownReasons = unknownReasons == null
+                ? List.of()
+                : List.copyOf(unknownReasons);
+
+        findings = findings == null
+                ? List.of()
+                : List.copyOf(findings);
+    }
+
     public enum HostCompatibility {
         SUPPORTED,
         UNSUPPORTED,
         UNKNOWN
     }
 
+    /**
+     * 单项发现。
+     *
+     * evidence 保存结构化证据：
+     * CSP_UNSAT：pluginVersionId、moduleName、constraint
+     * MANUAL_MUTEX：relationId、pluginVersionAId、pluginVersionBId、
+     *               description、evidenceUrl
+     * HOST_UNSUPPORTED：pluginVersionId、claimId、supportStatus 等
+     * UNKNOWN：reason
+     */
     public record Finding(
             FindingType findingType,
             String dependencyName,
             FindingSeverity severity,
-            String message
+            String message,
+            Map<String, Object> evidence
     ) {
+
+        /**
+         * 兼容原有四参数构造调用。
+         */
+        public Finding(
+                FindingType findingType,
+                String dependencyName,
+                FindingSeverity severity,
+                String message
+        ) {
+            this(
+                    findingType,
+                    dependencyName,
+                    severity,
+                    message,
+                    Map.of()
+            );
+        }
+
+        public Finding {
+            evidence = evidence == null
+                    ? Map.of()
+                    : Collections.unmodifiableMap(
+                            new LinkedHashMap<>(evidence)
+                    );
+        }
     }
 }

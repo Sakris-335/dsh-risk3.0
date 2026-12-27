@@ -89,3 +89,134 @@ export interface PublicStatistics {
   verifiedCompatibilityClaims: number
   effectiveManualRelations: number
 }
+
+export type AlgorithmStatus = 'SAT' | 'UNSAT' | 'UNKNOWN'
+
+export type HostCompatibility =
+  | 'SUPPORTED'
+  | 'UNSUPPORTED'
+  | 'UNKNOWN'
+
+export type CheckVerdict =
+  | 'SAT'
+  | 'UNSAT'
+  | 'MANUAL_MUTEX'
+  | 'MIXED'
+  | 'UNKNOWN'
+
+export type FindingType =
+  | 'CSP_UNSAT'
+  | 'MUS_CONFLICT'
+  | 'MANUAL_MUTEX'
+  | 'HOST_UNSUPPORTED'
+  | 'UNKNOWN'
+  | 'PARSE_ERROR'
+
+export type FindingSeverity = 'HIGH' | 'MEDIUM' | 'INFO'
+
+/**
+ * 后端 evidence 是按 findingType 返回的结构化证据。
+ * 各类型字段不同，因此使用可选字段。
+ */
+export interface CheckFinding {
+  findingType: FindingType
+  dependencyName: string | null
+  severity: FindingSeverity
+  message: string
+  evidence: {
+    pluginVersionId?: number | string
+    moduleName?: string
+    constraint?: string
+
+    relationId?: number
+    pluginVersionAId?: number
+    pluginVersionBId?: number
+    description?: string
+    evidenceUrl?: string | null
+
+    claimId?: number
+    supportStatus?: string
+    reviewStatus?: string
+    sourceType?: string
+    reason?: string
+
+    [key: string]: unknown
+  }
+}
+
+export interface CombinationCheckRequest {
+  dshVersionId: number
+  pluginVersionIds: number[]
+}
+
+export interface CombinationCheckResult {
+  recordId: number
+  algorithmStatus: AlgorithmStatus
+  hostCompatibility: HostCompatibility
+  verdict: CheckVerdict
+  message: string
+  unknownReasons: string[]
+  findings: CheckFinding[]
+  durationMs: number
+}
+
+export interface CheckRecordDetail {
+  recordId: number
+  dshVersion: string
+  pluginCount: number
+  verdict: CheckVerdict
+  parserVersion: string
+  algorithmVersion: string
+  inputSnapshot: string
+  constraintSnapshot: string
+  durationMs: number
+  createdAt: string
+  items: CheckRecordPluginItem[]
+  findings: CheckRecordFindingItem[]
+}
+
+export interface CheckRecordPluginItem {
+  pluginVersionId: number
+  pluginName: string
+  pluginVersion: string
+  packageVersion?: string | null
+}
+
+export interface CheckRecordFindingItem {
+  findingType: FindingType
+  dependencyName?: string | null
+  severity: FindingSeverity
+  evidenceSnapshot: string
+  message: string
+  createdAt: string
+}
+
+export interface CheckConstraintSnapshot {
+  parserVersion?: string
+  algorithmVersion?: string
+  constraints?: Array<{
+    pluginVersionId: string
+    moduleName: string
+    constraint: string | null
+  }>
+  dependencyUnknownReasons?: string[]
+  hostCompatibility?: HostCompatibility
+  hostFindings?: Array<{
+    findingType: string
+    message: string
+    evidence?: Record<string, unknown>
+  }>
+}
+
+export interface CheckInputSnapshot {
+  userId?: number
+  dshVersionId?: number
+  dshVersion?: string
+  pluginVersionIds?: number[]
+  plugins?: Array<{
+    pluginVersionId: number
+    version: string
+    pluginId: number
+    pluginName: string
+  }>
+}

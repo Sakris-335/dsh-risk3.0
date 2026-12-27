@@ -752,7 +752,8 @@ public class CombinationCompatibilityCheckService {
                         findingType,
                         dependencyName,
                         severity,
-                        message
+                        message,
+                        evidence
                 )
         );
 

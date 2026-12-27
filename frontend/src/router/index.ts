@@ -41,14 +41,20 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'compatibility/check',
         name: 'CombinationCheck',
-        component: () => import('../views/PlaceholderView.vue'),
-        meta: { title: '组合检查' }
+        component: () => import('../views/compatibility/CompatibilityCheckView.vue'),
+        meta: {
+          title: '组合检查',
+          requiresAuth: true
+        }
       },
       {
         path: 'compatibility/report/:id',
         name: 'CheckReport',
-        component: () => import('../views/PlaceholderView.vue'),
-        meta: { title: '检查报告' }
+        component: () => import('../views/compatibility/CheckReportView.vue'),
+        meta: {
+          title: '检查报告',
+          requiresAuth: true
+        }
       },
       {
         path: 'history',
