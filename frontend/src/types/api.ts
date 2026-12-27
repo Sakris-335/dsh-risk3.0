@@ -578,3 +578,55 @@ export interface AuditLog {
   clientIp: string | null
   createdAt: string
 }
+
+/**
+ * 公开生态与算法统计。
+ * 对应后端 PublicConstraintStatisticsResponse。
+ */
+export interface PublicConstraintStatistics {
+  generatedAt: string
+  publishedPlugins: number
+  activePluginVersions: number
+  versionsWithHostCompatibilityClaims: number
+  hostCompatibilityCoverageRate: number
+  versionsWithParsedDependencies: number
+  dependencyCoverageRate: number
+  totalDependencyDeclarations: number
+  parseStatusDistribution: StatisticsCountItem[]
+  dependencyModuleDistribution: DependencyModuleCount[]
+  verifiedConflictCandidates: number
+  conflictTypeDistribution: StatisticsCountItem[]
+  musSizeDistribution: StatisticsCountItem[]
+  checkVerdictDistribution: StatisticsCountItem[]
+  algorithmPerformance: AlgorithmPerformanceStatistics
+  duplicatePluginNameGroups: DuplicatePluginNameGroup[]
+}
+
+export interface StatisticsCountItem {
+  key: string
+  count: number
+}
+
+export interface DependencyModuleCount {
+  dependencyName: string
+  pluginVersionCount: number
+}
+
+export interface DuplicatePluginNameGroup {
+  pluginName: string
+  pluginCount: number
+}
+
+export interface AlgorithmPerformanceStatistics {
+  available: boolean
+  sampledAt: string | null
+  datasetVersion: string | null
+  parserVersion: string | null
+  algorithmVersion: string | null
+  pluginCount: number
+  parsedDependencyCount: number
+  unknownDependencyCount: number
+  solverInvocationCount: number
+  generatedCandidateCount: number
+  durationMs: number | null
+}

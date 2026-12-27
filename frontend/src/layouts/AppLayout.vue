@@ -16,6 +16,7 @@ const menus = [
     title: '系统概览',
     children: [
       { title: '首页', path: '/' },
+      { title: '生态与算法统计', path: '/statistics' },
       { title: '插件检索', path: '/plugins' },
       { title: '组合检查', path: '/compatibility/check' }
     ]

@@ -27,6 +27,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '系统首页' }
       },
       {
+        path: 'statistics',
+        name: 'PublicStatistics',
+        component: () => import('../views/statistics/StatisticsView.vue'),
+        meta: { title: '生态与算法统计' }
+      },
+      {
         path: 'plugins',
         name: 'PluginList',
         component: () => import('../views/plugins/PluginListView.vue'),
