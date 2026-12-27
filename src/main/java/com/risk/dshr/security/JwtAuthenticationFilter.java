@@ -21,8 +21,7 @@ import java.util.Optional;
 /**
  * JWT 请求认证过滤器。
  *
- * 每次请求都重新读取数据库中的用户状态和角色，
- * 避免禁用账号或修改角色后旧 Token 继续拥有原权限。
+ * 每次请求重新读取数据库中的用户状态、角色和会话版本。
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -75,12 +74,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 SysUser user = optionalUser.get();
 
-                boolean active = user.getStatus() == UserStatus.ACTIVE;
+                boolean active =
+                        user.getStatus() == UserStatus.ACTIVE;
 
                 boolean usernameMatches =
                         user.getUsername().equals(claims.username());
 
-                if (active && usernameMatches) {
+                boolean tokenVersionMatches =
+                        user.getTokenVersion()
+                                == claims.tokenVersion();
+
+                if (active
+                        && usernameMatches
+                        && tokenVersionMatches) {
 
                     CurrentUser currentUser = new CurrentUser(
                             user.getId(),

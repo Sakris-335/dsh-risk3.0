@@ -28,6 +28,15 @@ public class SysUser {
     @Column(name = "password_hash", length = 100, nullable = false)
     private String passwordHash;
 
+    /**
+     * JWT 会话版本号。
+     *
+     * 用户密码重置或账号禁用时递增。
+     * JWT 中的 ver 必须与数据库当前版本一致。
+     */
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion = 0L;
+
     @Column(name = "display_name", length = 50)
     private String displayName;
 
@@ -60,6 +69,14 @@ public class SysUser {
         this.displayName = displayName;
         this.role = role;
         this.status = status;
+        this.tokenVersion = 0L;
+    }
+
+    /**
+     * 使该账号此前签发的全部 JWT 失效。
+     */
+    public void invalidateSessions() {
+        this.tokenVersion = Math.incrementExact(this.tokenVersion);
     }
 
     @PrePersist
@@ -98,6 +115,10 @@ public class SysUser {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public long getTokenVersion() {
+        return tokenVersion;
     }
 
     public String getDisplayName() {

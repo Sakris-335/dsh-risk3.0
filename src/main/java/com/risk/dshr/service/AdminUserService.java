@@ -129,6 +129,9 @@ public class AdminUserService {
                 passwordEncoder.encode(request.newPassword())
         );
 
+        // 密码重置后，立即使此前签发的所有 JWT 失效。
+        user.invalidateSessions();
+
         SysUser saved = sysUserRepository.save(user);
 
         auditLogService.record(
@@ -191,6 +194,15 @@ public class AdminUserService {
                         "不能禁用最后一个有效管理员账号"
                 );
             }
+        }
+
+        boolean disablingActiveAccount =
+                target.getStatus() == UserStatus.ACTIVE
+                        && request.status() == UserStatus.DISABLED;
+
+        if (disablingActiveAccount) {
+            // 账号从 ACTIVE 转为 DISABLED 时递增版本。
+            target.invalidateSessions();
         }
 
         target.setStatus(request.status());

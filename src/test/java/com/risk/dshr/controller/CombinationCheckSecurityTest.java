@@ -112,7 +112,8 @@ class CombinationCheckSecurityTest {
                 .thenReturn(
                         new JwtService.TokenClaims(
                                 10L,
-                                "publisher-test"
+                                "publisher-test",
+                                0L
                         )
                 );
 
@@ -158,7 +159,8 @@ class CombinationCheckSecurityTest {
                 .thenReturn(
                         new JwtService.TokenClaims(
                                 10L,
-                                "publisher-test"
+                                "publisher-test",
+                                0L
                         )
                 );
 
@@ -187,7 +189,8 @@ class CombinationCheckSecurityTest {
                 .thenReturn(
                         new JwtService.TokenClaims(
                                 999L,
-                                "missing-user"
+                                "missing-user",
+                                0L
                         )
                 );
 

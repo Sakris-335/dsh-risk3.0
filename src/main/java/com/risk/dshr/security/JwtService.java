@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Date;
 
@@ -43,6 +44,8 @@ public class JwtService {
 
     /**
      * 根据已验证的用户生成 JWT。
+     *
+     * ver：签发时的用户会话版本。
      */
     public String generateToken(SysUser user) {
 
@@ -52,6 +55,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(user.getUsername())
                 .claim("uid", user.getId().toString())
+                .claim("ver", user.getTokenVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiration))
                 .signWith(secretKey)
@@ -59,7 +63,9 @@ public class JwtService {
     }
 
     /**
-     * 验证 JWT 签名、有效期并读取用户 ID。
+     * 验证 JWT 签名、有效期并读取用户 ID 和会话版本。
+     *
+     * 不接受缺少 ver 的历史 Token。
      */
     public TokenClaims parseToken(String token) {
 
@@ -88,10 +94,46 @@ public class JwtService {
             );
         }
 
+        long tokenVersion = parseTokenVersion(
+                claims.get("ver")
+        );
+
         return new TokenClaims(
                 userId,
-                claims.getSubject()
+                claims.getSubject(),
+                tokenVersion
         );
+    }
+
+    /**
+     * 严格解析会话版本号。
+     */
+    private long parseTokenVersion(Object value) {
+
+        if (!(value instanceof Number number)) {
+            throw new IllegalArgumentException(
+                    "JWT 缺少会话版本号"
+            );
+        }
+
+        try {
+            long version = new BigDecimal(number.toString())
+                    .longValueExact();
+
+            if (version < 0) {
+                throw new IllegalArgumentException(
+                        "JWT 会话版本号不能为负数"
+                );
+            }
+
+            return version;
+
+        } catch (NumberFormatException | ArithmeticException exception) {
+            throw new IllegalArgumentException(
+                    "JWT 会话版本号格式错误",
+                    exception
+            );
+        }
     }
 
     public long getExpirationSeconds() {
@@ -100,7 +142,8 @@ public class JwtService {
 
     public record TokenClaims(
             Long userId,
-            String username
+            String username,
+            long tokenVersion
     ) {
     }
 }
