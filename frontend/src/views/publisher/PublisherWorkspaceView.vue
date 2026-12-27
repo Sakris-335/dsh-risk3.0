@@ -53,6 +53,12 @@ const plugins = ref<PublisherPlugin[]>([])
 const versions = ref<PublisherPluginVersion[]>([])
 const dependencies = ref<PublisherDependency[]>([])
 const claims = ref<PublisherClaim[]>([])
+
+// 所有本人插件版本的兼容性声明。
+// 仅用于审核待办判断和跨版本任务定位，
+// 当前页面仍然使用 claims 展示选中版本的声明。
+const allClaims = ref<PublisherClaim[]>([])
+
 const relations = ref<PublisherRelation[]>([])
 const hostVersions = ref<DshVersion[]>([])
 const reviewTasks = ref<ReviewTask[]>([])
@@ -137,8 +143,95 @@ const publishedPluginCount = computed(() =>
   plugins.value.filter(item => item.status === 'PUBLISHED').length
 )
 
+/**
+ * 取得每个审核目标最新的审核任务。
+ *
+ * targetType + targetId 才是目标唯一标识。
+ * 同一目标可能存在多条历史审核任务。
+ */
+const latestReviewTasks = computed(() => {
+  const latest = new Map<string, ReviewTask>()
+
+  for (const task of reviewTasks.value) {
+    const key = `${task.targetType}:${task.targetId}`
+    const previous = latest.get(key)
+
+    if (!previous || task.id > previous.id) {
+      latest.set(key, task)
+    }
+  }
+
+  return latest
+})
+
+/**
+ * 判断审核目标当前是否仍然处于材料不足状态。
+ */
+function isTargetCurrentlyInsufficient(task: ReviewTask): boolean {
+  switch (task.targetType) {
+    case 'PLUGIN': {
+      const plugin = plugins.value.find(
+        item => item.id === task.targetId
+      )
+
+      return plugin?.status === 'INSUFFICIENT'
+    }
+
+    case 'CLAIM': {
+      const claim = allClaims.value.find(
+        item => item.id === task.targetId
+      )
+
+      return claim?.reviewStatus === 'INSUFFICIENT'
+    }
+
+    case 'MANUAL_RELATION': {
+      const relation = relations.value.find(
+        item => item.id === task.targetId
+      )
+
+      return relation?.source === 'MANUAL'
+        && relation.status === 'INSUFFICIENT'
+    }
+
+    case 'CONSTRAINT_CONFLICT':
+      /*
+       * 冲突候选没有发布者侧的直接编辑接口。
+       * 使用该候选对应的最新审核任务进行判断。
+       * 操作始终为等待管理员重新分析。
+       */
+      return true
+
+    default:
+      return false
+  }
+}
+
+/**
+ * 当前真正需要发布者处理的材料不足任务。
+ *
+ * 必须同时满足：
+ * 1. 任务状态为 INSUFFICIENT；
+ * 2. 任务是对应目标的最新审核任务；
+ * 3. 目标当前仍然处于 INSUFFICIENT。
+ *
+ * 历史任务不会被删除，只是不再进入待办列表。
+ */
 const insufficientTasks = computed(() =>
-  reviewTasks.value.filter(item => item.status === 'INSUFFICIENT')
+  reviewTasks.value.filter(task => {
+    if (task.status !== 'INSUFFICIENT') {
+      return false
+    }
+
+    const key = `${task.targetType}:${task.targetId}`
+    const latest = latestReviewTasks.value.get(key)
+
+    if (!latest || latest.id !== task.id) {
+      return false
+    }
+
+    return isTargetCurrentlyInsufficient(task)
+  })
 )
 
 function showError(error: unknown, fallback: string) {
@@ -360,16 +453,26 @@ async function loadAllVersionChoices() {
   const results = await Promise.all(
     plugins.value.map(async plugin => {
       const items = await getPublisherVersions(plugin.id)
-      return items.map(version => ({
-        id: version.id,
-        pluginId: plugin.id,
-        pluginName: plugin.name,
-        version: version.version
-      }))
+
+      const claimResults = await Promise.all(
+        items.map(version => getPublisherClaims(version.id))
+      )
+
+      return {
+        versions: items.map(version => ({
+          id: version.id,
+          pluginId: plugin.id,
+          pluginName: plugin.name,
+          version: version.version
+        })),
+        claims: claimResults.flat()
+      }
     })
   )
 
-  allVersions.value = results.flat()
+  allVersions.value = results.flatMap(item => item.versions)
+
+  allClaims.value = results.flatMap(item => item.claims)
 }
 
 async function loadRelations() {
@@ -759,15 +862,27 @@ async function goToTaskCorrection(task: ReviewTask) {
   }
 
   if (task.targetType === 'CLAIM') {
-    const claim = claims.value.find(item => item.id === task.targetId)
+    const claim = allClaims.value.find(
+      item => item.id === task.targetId
+    )
 
     if (!claim) {
-      await router.push('/publisher/claims')
-      ElMessage.info('请先选择该声明所属插件及版本，再进行修正')
+      ElMessage.warning('未找到对应兼容性声明，请刷新工作台')
+      return
+    }
+
+    const version = allVersions.value.find(
+      item => item.id === claim.pluginVersionId
+    )
+
+    if (!version) {
+      ElMessage.warning('未找到声明所属插件版本')
       return
     }
 
     await router.push('/publisher/claims')
+    await selectPlugin(version.pluginId)
+    await selectVersion(version.id)
     editInsufficientClaim(claim)
     return
   }

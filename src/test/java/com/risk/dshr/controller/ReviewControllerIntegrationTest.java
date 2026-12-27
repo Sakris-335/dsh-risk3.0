@@ -164,6 +164,35 @@ class ReviewControllerIntegrationTest {
     }
 
     @Test
+    void shouldReturnOwnReviewTasksForPublisher() throws Exception {
+        when(reviewTaskService.findMyTasks(any(CurrentUser.class)))
+                .thenReturn(List.of(
+                        response(
+                                102L,
+                                ReviewTargetType.PLUGIN,
+                                12L,
+                                ReviewTaskStatus.INSUFFICIENT,
+                                "请补充插件说明"
+                        )
+                ));
+
+        mockMvc.perform(get("/api/v1/publisher/reviews")
+                        .with(authenticatedAs(publisher())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data").isArray())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(102))
+                .andExpect(jsonPath("$.data[0].targetType").value("PLUGIN"))
+                .andExpect(jsonPath("$.data[0].targetId").value(12))
+                .andExpect(jsonPath("$.data[0].status").value("INSUFFICIENT"))
+                .andExpect(jsonPath("$.data[0].comment")
+                        .value("请补充插件说明"));
+
+        verify(reviewTaskService).findMyTasks(any(CurrentUser.class));
+    }
+
+    @Test
     void shouldReturnBadRequestForInvalidTargetType() throws Exception {
         mockMvc.perform(post(
                         "/api/v1/publisher/submit/NOT_A_TARGET/30"
