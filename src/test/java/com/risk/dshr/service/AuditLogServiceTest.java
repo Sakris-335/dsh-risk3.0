@@ -115,6 +115,7 @@ class AuditLogServiceTest {
                 eq(100L),
                 isNull(),
                 isNull(),
+                isNull(),
                 any(PageRequest.class)
         )).thenReturn(new PageImpl<>(
                 List.of(log),
@@ -129,6 +130,7 @@ class AuditLogServiceTest {
                 1L,
                 "REVIEW.APPROVE",
                 100L,
+                null,
                 null,
                 null
         );
@@ -163,6 +165,7 @@ class AuditLogServiceTest {
                         null,
                         null,
                         null,
+                        null,
                         null
                 )
         );
@@ -178,6 +181,7 @@ class AuditLogServiceTest {
                         adminUser,
                         0,
                         51,
+                        null,
                         null,
                         null,
                         null,

@@ -26,6 +26,8 @@ public interface AuditLogRepository
                    or a.action = :action)
               and (:targetId is null
                    or a.targetId = :targetId)
+              and (:targetType is null
+                   or a.targetType = :targetType)
               and (:startTime is null
                    or a.createdAt >= :startTime)
               and (:endTime is null
@@ -35,6 +37,7 @@ public interface AuditLogRepository
             @Param("operatorId") Long operatorId,
             @Param("action") String action,
             @Param("targetId") Long targetId,
+            @Param("targetType") String targetType,
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime,
             Pageable pageable

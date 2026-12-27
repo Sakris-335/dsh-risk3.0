@@ -68,6 +68,7 @@ class MySqlAuditLogIntegrationTest {
                 90001L,
                 null,
                 null,
+                null,
                 PageRequest.of(0, 10)
         );
 
@@ -113,6 +114,7 @@ class MySqlAuditLogIntegrationTest {
                         operator.getId(),
                         "REVIEW.REJECT",
                         90002L,
+                        null,
                         null,
                         null,
                         PageRequest.of(0, 10)
@@ -181,6 +183,7 @@ class MySqlAuditLogIntegrationTest {
                         operatorId,
                         "TEST.ROLLBACK",
                         targetId,
+                        null,
                         null,
                         null,
                         PageRequest.of(0, 10)

@@ -456,3 +456,15 @@ export interface ReviewTask {
   reviewedAt: string | null
   createdAt: string
 }
+
+export interface AuditLog {
+  id: number
+  operatorId: number | null
+  operatorUsername: string | null
+  action: string
+  targetType: string | null
+  targetId: number | null
+  detailSummary: string | null
+  clientIp: string | null
+  createdAt: string
+}

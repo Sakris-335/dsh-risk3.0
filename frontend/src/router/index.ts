@@ -158,7 +158,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin/reviews',
         name: 'AdminReviews',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminReviewView.vue'),
         meta: {
           title: '审核中心',
           requiresAuth: true
@@ -185,7 +185,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin/audit',
         name: 'AdminAudit',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminAuditView.vue'),
         meta: {
           title: '操作审计',
           requiresAuth: true

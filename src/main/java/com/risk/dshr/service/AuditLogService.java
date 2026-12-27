@@ -117,6 +117,7 @@ public class AuditLogService {
             Long operatorId,
             String action,
             Long targetId,
+            String targetType,
             LocalDateTime startTime,
             LocalDateTime endTime
     ) {
@@ -128,6 +129,12 @@ public class AuditLogService {
                 action,
                 MAX_ACTION_LENGTH,
                 "动作标识长度不能超过80"
+        );
+
+        String normalizedTargetType = normalizeOptional(
+                targetType,
+                MAX_TARGET_TYPE_LENGTH,
+                "对象类型长度不能超过40"
         );
 
         Pageable pageable = PageRequest.of(
@@ -143,6 +150,7 @@ public class AuditLogService {
                 operatorId,
                 normalizedAction,
                 targetId,
+                normalizedTargetType,
                 startTime,
                 endTime,
                 pageable

@@ -45,6 +45,7 @@ public class AuditLogController {
             @RequestParam(required = false) Long operatorId,
             @RequestParam(required = false) String action,
             @RequestParam(required = false) Long targetId,
+            @RequestParam(required = false) String targetType,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
             LocalDateTime startTime,
@@ -59,6 +60,7 @@ public class AuditLogController {
                 operatorId,
                 action,
                 targetId,
+                targetType,
                 startTime,
                 endTime
         );

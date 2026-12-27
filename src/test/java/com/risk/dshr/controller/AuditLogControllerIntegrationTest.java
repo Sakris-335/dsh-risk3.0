@@ -113,6 +113,7 @@ class AuditLogControllerIntegrationTest {
                 isNull(),
                 isNull(),
                 isNull(),
+                isNull(),
                 isNull()
         )).thenReturn(pageResponse());
 
@@ -143,6 +144,7 @@ class AuditLogControllerIntegrationTest {
                 isNull(),
                 isNull(),
                 isNull(),
+                isNull(),
                 isNull()
         );
     }
@@ -162,6 +164,7 @@ class AuditLogControllerIntegrationTest {
                 eq(1L),
                 eq("REVIEW.APPROVE"),
                 eq(100L),
+                isNull(),
                 eq(startTime),
                 eq(endTime)
         )).thenReturn(pageResponse());
@@ -185,6 +188,7 @@ class AuditLogControllerIntegrationTest {
                 eq(1L),
                 eq("REVIEW.APPROVE"),
                 eq(100L),
+                isNull(),
                 eq(startTime),
                 eq(endTime)
         );
