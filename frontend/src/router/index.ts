@@ -43,10 +43,22 @@ const routes: RouteRecordRaw[] = [
         name: 'CombinationCheck',
         component: () => import('../views/compatibility/CompatibilityCheckView.vue'),
         meta: {
-          title: '组合检查',
-          requiresAuth: true
+          title: '组合检查'
         }
       },
+
+      // 必须放在动态 :id 路由之前。
+      // 这是浏览器会话中的临时报告，不是数据库记录 ID。
+      {
+        path: 'compatibility/report/guest',
+        name: 'GuestCheckReport',
+        component: () => import('../views/compatibility/GuestCheckReportView.vue'),
+        meta: {
+          title: '访客检查报告'
+        }
+      },
+
+      // 仅用于登录用户的持久化检查记录。
       {
         path: 'compatibility/report/:id',
         name: 'CheckReport',

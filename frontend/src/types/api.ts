@@ -150,7 +150,7 @@ export interface CombinationCheckRequest {
 }
 
 export interface CombinationCheckResult {
-  recordId: number
+  recordId: number | null
   algorithmStatus: AlgorithmStatus
   hostCompatibility: HostCompatibility
   verdict: CheckVerdict

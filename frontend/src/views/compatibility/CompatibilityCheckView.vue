@@ -9,8 +9,11 @@ import {
 } from '../../api/compatibility'
 import { searchPublicPlugins, getPublicPluginDetail } from '../../api/plugins'
 import { ApiHttpError } from '../../api/http'
+import { useAuthStore } from '../../stores/auth'
+import { saveGuestCheckReport } from '../../utils/guest-check-report'
 
 import type {
+  CombinationCheckRequest,
   DshVersion,
   PublicPluginSummary,
   PublicPluginVersion
@@ -33,6 +36,7 @@ interface SelectedVersion {
 }
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -52,6 +56,8 @@ const selectedVersions = ref<SelectedVersion[]>([])
 const errorMessage = ref('')
 
 const selectedCount = computed(() => selectedVersions.value.length)
+
+const isGuest = computed(() => !authStore.isAuthenticated)
 
 async function loadDshVersions() {
   hostLoading.value = true
@@ -162,7 +168,6 @@ function toggleVersion(
       item => item.id !== version.id
     )
   }
-
 }
 
 function removeSelected(versionId: number) {
@@ -184,7 +189,12 @@ function handlePageChange(page: number) {
 function handleRequestError(error: unknown) {
   if (error instanceof ApiHttpError) {
     if (error.status === 401) {
-      errorMessage.value = '登录状态已失效，请重新登录后继续检查。'
+      errorMessage.value = '登录状态已失效，请重新登录后再试。当前请求未降级为匿名请求。'
+      return
+    }
+
+    if (error.status === 429) {
+      errorMessage.value = '匿名检查请求过于频繁，已触发服务端限流，请稍后再试。'
       return
     }
 
@@ -220,16 +230,56 @@ async function submitCheck() {
     return
   }
 
+  const selectedHost = dshVersions.value.find(
+    item => item.id === dshVersionId.value
+  )
+
+  if (!selectedHost) {
+    ElMessage.warning('所选宿主版本已不可用，请重新选择')
+    return
+  }
+
+  const request: CombinationCheckRequest = {
+    dshVersionId: dshVersionId.value,
+    pluginVersionIds: selectedVersions.value.map(item => item.id)
+  }
+
   submitting.value = true
 
   try {
-    const result = await submitCombinationCheck({
-      dshVersionId: dshVersionId.value,
-      pluginVersionIds: selectedVersions.value.map(item => item.id)
-    })
+    const result = await submitCombinationCheck(request)
 
-  
-    ElMessage.success('组合检查完成')
+    if (result.recordId === null) {
+      // 访客：仅在当前标签页保存本次结果，不请求历史或记录详情接口。
+      saveGuestCheckReport({
+        kind: 'GUEST_CHECK_REPORT',
+        createdAt: new Date().toISOString(),
+        hostVersion: selectedHost.version,
+        request,
+        selectedPlugins: selectedVersions.value.map(item => ({
+          id: item.id,
+          pluginId: item.pluginId,
+          pluginName: item.pluginName,
+          version: item.version,
+          packageVersion: item.packageVersion
+        })),
+        result: {
+          ...result,
+          recordId: null
+        }
+      })
+
+      ElMessage.success('检查完成。访客结果仅暂存在当前浏览器会话中，不会保存为检查历史。')
+
+      await router.push({
+        name: 'GuestCheckReport'
+      })
+
+      return
+    }
+
+    // 登录用户：保持原有持久化报告行为。
+    ElMessage.success('组合检查完成，检查记录已保存')
 
     await router.push({
       name: 'CheckReport',
@@ -248,18 +298,6 @@ async function submitCheck() {
   }
 }
 
-function statusLabel(status: string): string {
-  const labels: Record<string, string> = {
-    SAT: '约束可满足',
-    UNSAT: '约束不可满足',
-    UNKNOWN: '未知',
-    SUPPORTED: '宿主支持',
-    UNSUPPORTED: '宿主不支持'
-  }
-
-  return labels[status] || status
-}
-
 onMounted(() => {
   loadDshVersions()
   loadPlugins()
@@ -276,7 +314,30 @@ onMounted(() => {
           执行正式组合约束检查。
         </p>
       </div>
+
+      <el-tag
+        v-if="isGuest"
+        type="info"
+        effect="plain"
+      >
+        访客模式 · 无需登录
+      </el-tag>
+      <el-tag
+        v-else
+        type="success"
+        effect="plain"
+      >
+        登录模式 · 保存检查历史
+      </el-tag>
     </section>
+
+    <el-alert
+      v-if="isGuest"
+      type="info"
+      :closable="false"
+      show-icon
+      title="访客可以直接执行组合检查。检查结果仅在当前浏览器标签页临时展示，不会保存到检查历史。"
+    />
 
     <el-card shadow="never" class="selection-card">
       <template #header>
@@ -466,7 +527,11 @@ onMounted(() => {
 
       <div class="submit-row">
         <span class="muted-text">
-          检查结果将自动保存为一条检查记录。
+          {{
+            isGuest
+              ? '访客结果仅临时展示，不写入检查历史。'
+              : '本次检查结果将保存为一条检查记录。'
+          }}
         </span>
 
         <el-button
@@ -489,6 +554,13 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
 }
 
 .page-heading h1 {
@@ -616,6 +688,7 @@ onMounted(() => {
 }
 
 @media (max-width: 650px) {
+  .page-heading,
   .plugin-choice-header,
   .submit-row {
     align-items: flex-start;
