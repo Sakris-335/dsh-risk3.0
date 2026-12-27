@@ -49,10 +49,11 @@
 - 20.0-I 审核中心与操作审计：后端 AuditLogController/Service/Repository 增加 targetType 筛选，既有审计测试同步参数；前端 AdminReviewView、AdminAuditView、admin-review-audit API、AuditLog 类型、router 接入；审计对象类型筛选改为普通输入框；定向 11 项通过；npm type-check/build 通过；全量 561 项通过；无新增测试；提交 `8793876`。
 - 20.1-A E2E 基线：新增 `scripts/e2e/`（Create-E2EDatabase.sql、Start-LocalE2E.ps1、Invoke-ApiSmoke.ps1、README），隔离库 `dsh_risk3_e2e`；本机仅有 Windows PowerShell 5.1，冒烟脚本已改为 curl.exe+PS5.1 兼容并保存 UTF-8 BOM；首次因全新库无 ACTIVE 宿主版本失败，管理员 API 创建 1.0.0 后重跑；真实 HTTP 冒烟 32 项全部 PASS（导入批次 1、分析任务 1 COMPLETED、冲突候选 1 VERIFIED、旧 JWT 401、篡改 JWT 401、新密码登录 200）；无新增后端测试；本地临时凭据保存在仓库外，不提交；提交 `3324dd7`。
 - 20.1-B 认证/权限边界：新增 `scripts/e2e/Invoke-AuthBoundary.ps1` 并更新 README；真实 HTTP 脚本覆盖公开匿名 200、发布者访问管理员接口 403、管理员访问发布者接口 403、错误/篡改 JWT 401、重置/禁用后旧 JWT 401、禁用账号重新登录 401；首次复用已有 ACTIVE 宿主版本 22 项 PASS，归档全部 ACTIVE 宿主后重跑自动创建 `99.0.0-e2e-20261227194917` 得 23 项 PASS；无产品代码修改、无新增测试；提交 `7026c2e`。
+- 20.1-C 业务闭环：新增 `scripts/e2e/Invoke-BusinessClosure.ps1` 并更新 README；真实 HTTP 91 项 PASS：重复上传幂等（批次 1）、混合导入 PARTIAL（成功 1/跳过 1/失败 1/总数 3，批次 2）、指定批次任务 2 与完整样例任务 3 均 COMPLETED、候选 2 审批后 VERIFIED、插件/声明审核状态同步、发布者二读取发布者一资源 404、审计筛选；脚本审计时间窗按修正为 AddDays(-1)/AddDays(1)；无产品代码改动、无新增 Java 测试；提交 `872c09b`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A 真实 HTTP 冒烟、20.1-B 认证/权限边界已完成，全量 561 项通过；下一步 20.1-C 业务闭环联调。当前 ChatGPT 对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上一对话「Vue 3 前端」上下文已满归档，旧「MySQL集成测试」已归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C 已完成，全量 561 项通过；下一步 20.1-D 浏览器 E2E。当前 ChatGPT 对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上一对话「Vue 3 前端」上下文已满归档，旧「MySQL集成测试」已归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
