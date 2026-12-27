@@ -175,6 +175,26 @@ public class ReviewTaskService {
     }
 
     /**
+     * 发布者查询自己的审核任务。
+     *
+     * 只能根据当前登录用户 ID 查询，不能接受客户端传入 submitterId。
+     */
+    @Transactional(readOnly = true)
+    public List<ReviewTaskResponse> findMyTasks(
+            CurrentUser currentUser
+    ) {
+        requirePublisher(currentUser);
+
+        return reviewTaskRepository
+                .findBySubmitter_IdOrderByCreatedAtDesc(
+                        currentUser.userId()
+                )
+                .stream()
+                .map(ReviewTaskResponse::from)
+                .toList();
+    }
+
+    /**
      * 管理员审核任务分页查询。
      *
      * status 为 null 时查询所有状态。

@@ -44,6 +44,20 @@ public class ReviewController {
     }
 
     /**
+     * 发布者查询本人审核任务。
+     *
+     * 返回审核意见，使发布者能够看到 INSUFFICIENT 的具体补充要求。
+     */
+    @GetMapping("/publisher/reviews")
+    public ApiResponse<List<ReviewTaskResponse>> myReviews(
+            @AuthenticationPrincipal CurrentUser currentUser
+    ) {
+        return ApiResponse.success(
+                reviewTaskService.findMyTasks(currentUser)
+        );
+    }
+
+    /**
      * 管理员查询待审核任务。
      *
      * 兼容原有接口：

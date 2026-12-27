@@ -4,14 +4,39 @@ import type {
   ApiResponse,
   AuditLog,
   PageResponse,
-  ReviewTask
+  ReviewTask,
+  ReviewTaskHistoryQuery
 } from '../types/api'
 
-// 查询当前所有待审核任务。
-// 后端当前只提供 PENDING 列表，不提供历史任务分页查询。
+// 查询当前待审核任务，保留原接口供其他页面或旧调用使用。
 export async function getAdminReviewTasks(): Promise<ReviewTask[]> {
   const response = await http.get<ApiResponse<ReviewTask[]>>(
     '/admin/reviews'
+  )
+
+  return response.data.data
+}
+
+// 查询审核历史和全部状态任务，服务端分页。
+export async function getAdminReviewHistory(
+  query: ReviewTaskHistoryQuery = {}
+): Promise<PageResponse<ReviewTask>> {
+  const response = await http.get<ApiResponse<PageResponse<ReviewTask>>>(
+    '/admin/reviews/history',
+    {
+      params: {
+        page: query.page ?? 0,
+        size: query.size ?? 10,
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.targetType ? { targetType: query.targetType } : {}),
+        ...(query.submitter?.trim()
+          ? { submitter: query.submitter.trim() }
+          : {}),
+        ...(query.targetId !== undefined
+          ? { targetId: query.targetId }
+          : {})
+      }
+    }
   )
 
   return response.data.data
@@ -48,6 +73,19 @@ export async function rejectAdminReviewTask(
 ): Promise<ReviewTask> {
   const response = await http.post<ApiResponse<ReviewTask>>(
     `/admin/reviews/${taskId}/reject`,
+    { comment }
+  )
+
+  return response.data.data
+}
+
+// 标记材料不足：后端要求 comment 非空。
+export async function markAdminReviewInsufficient(
+  taskId: number,
+  comment: string
+): Promise<ReviewTask> {
+  const response = await http.post<ApiResponse<ReviewTask>>(
+    `/admin/reviews/${taskId}/insufficient`,
     { comment }
   )
 

@@ -245,7 +245,13 @@ export interface PublisherPlugin {
   repoUrlNorm: string
   summary?: string | null
   description?: string | null
-  status: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'DELISTED'
+  status:
+    | 'DRAFT'
+    | 'PENDING'
+    | 'PUBLISHED'
+    | 'REJECTED'
+    | 'DELISTED'
+    | 'INSUFFICIENT'
   createdAt: string
   updatedAt: string
 }
@@ -393,6 +399,7 @@ export type ConstraintConflictStatus =
   | 'VERIFIED'
   | 'REJECTED'
   | 'REVOKED'
+  | 'INSUFFICIENT'
 
 export interface ConstraintConflictSummary {
   id: number
@@ -455,6 +462,19 @@ export interface ReviewTask {
   reviewerUsername: string | null
   reviewedAt: string | null
   createdAt: string
+}
+
+/**
+ * 审核历史分页查询参数。
+ * page 从 0 开始，size 最大 50。
+ */
+export interface ReviewTaskHistoryQuery {
+  page?: number
+  size?: number
+  status?: ReviewTaskStatus
+  targetType?: ReviewTargetType
+  submitter?: string
+  targetId?: number
 }
 
 export interface AuditLog {
