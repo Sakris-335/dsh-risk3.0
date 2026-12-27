@@ -68,4 +68,8 @@ public interface CompatibilityRelationRepository
             @Param("source") RelationSource source,
             @Param("status") RelationStatus status
     );
+
+    List<CompatibilityRelation> findByCreatedBy_IdOrderByCreatedAtDesc(
+            Long createdById
+    );
 }

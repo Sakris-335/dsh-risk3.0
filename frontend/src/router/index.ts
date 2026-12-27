@@ -68,7 +68,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'publisher',
         name: 'PublisherDashboard',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/publisher/PublisherWorkspaceView.vue'),
         meta: {
           title: '发布者工作台',
           requiresAuth: true
@@ -77,7 +77,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'publisher/plugins',
         name: 'MyPlugins',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/publisher/PublisherWorkspaceView.vue'),
         meta: {
           title: '我的插件',
           requiresAuth: true
@@ -86,7 +86,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'publisher/versions',
         name: 'PublisherVersions',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/publisher/PublisherWorkspaceView.vue'),
         meta: {
           title: '插件版本管理',
           requiresAuth: true
@@ -95,7 +95,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'publisher/dependencies',
         name: 'PublisherDependencies',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/publisher/PublisherWorkspaceView.vue'),
         meta: {
           title: '依赖声明管理',
           requiresAuth: true
@@ -104,7 +104,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'publisher/claims',
         name: 'PublisherClaims',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/publisher/PublisherWorkspaceView.vue'),
         meta: {
           title: '宿主兼容声明',
           requiresAuth: true
@@ -113,7 +113,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'publisher/relations',
         name: 'PublisherRelations',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/publisher/PublisherWorkspaceView.vue'),
         meta: {
           title: '人工关系管理',
           requiresAuth: true
@@ -122,7 +122,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'publisher/confirmations',
         name: 'PublisherConfirmations',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/publisher/PublisherConfirmationsPlaceholderView.vue'),
         meta: {
           title: '宿主重新确认',
           requiresAuth: true

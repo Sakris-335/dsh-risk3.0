@@ -6,6 +6,9 @@ import com.risk.dshr.entity.SysUser;
 import com.risk.dshr.entity.enums.UserRole;
 import com.risk.dshr.repository.PluginRepository;
 import com.risk.dshr.repository.PluginVersionRepository;
+import com.risk.dshr.repository.PluginDependencyRepository;
+import com.risk.dshr.repository.CompatibilityClaimRepository;
+import com.risk.dshr.repository.CompatibilityRelationRepository;
 import com.risk.dshr.security.CurrentUser;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -41,6 +44,15 @@ class PublisherServiceTest {
 
     @Mock
     private PluginVersionRepository pluginVersionRepository;
+
+    @Mock
+    private PluginDependencyRepository dependencyRepository;
+
+    @Mock
+    private CompatibilityClaimRepository claimRepository;
+
+    @Mock
+    private CompatibilityRelationRepository relationRepository;
 
     @InjectMocks
     private PublisherService publisherService;

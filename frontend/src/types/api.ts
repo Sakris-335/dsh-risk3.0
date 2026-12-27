@@ -235,3 +235,86 @@ export interface CheckInputSnapshot {
     pluginName: string
   }>
 }
+
+export interface PublisherPlugin {
+  id: number
+  name: string
+  authorPrefix?: string | null
+  packageName?: string | null
+  repoUrl: string
+  repoUrlNorm: string
+  summary?: string | null
+  description?: string | null
+  status: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'DELISTED'
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PublisherPluginVersion {
+  id: number
+  pluginId: number
+  version: string
+  packageVersion?: string | null
+  releaseNotes?: string | null
+  releaseDate?: string | null
+  sourceUrl?: string | null
+  status: string
+  createdAt: string
+}
+
+export interface PublisherDependency {
+  id: number
+  pluginVersionId: number
+  dependencyName: string
+  rawConstraint: string
+  normalizedConstraint?: string | null
+  parseStatus: string
+  parserVersion?: string | null
+  sourceType: string
+  evidenceUrl?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PublisherClaim {
+  id: number
+  pluginVersionId: number
+  dshVersionId: number
+  supportStatus: 'SUPPORTED' | 'UNSUPPORTED' | 'UNKNOWN'
+  sourceType: string
+  evidenceUrl?: string | null
+  reviewStatus: string
+  createdAt: string
+}
+
+export interface PublisherRelation {
+  id: number
+  pluginVersionAId: number
+  pluginVersionBId: number
+  relationType: 'CONFLICT' | 'REQUIRES'
+  description?: string | null
+  evidenceUrl?: string | null
+  source: string
+  status: string
+  createdAt: string
+}
+
+export interface HostVersionConfirmation {
+  id: number
+  dshVersionId: number
+  dshVersion: string
+  pluginId: number
+  pluginName: string
+  pluginVersionId: number
+  pluginVersion: string
+  publisherId: number
+  publisherUsername: string
+  status: string
+  responseStatus?: string | null
+  responseNote?: string | null
+  compatibilityClaimId?: number | null
+  claimReviewStatus?: string | null
+  createdAt: string
+  updatedAt: string
+  respondedAt?: string | null
+}

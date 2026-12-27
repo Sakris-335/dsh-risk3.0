@@ -9,6 +9,9 @@ import com.risk.dshr.entity.enums.PluginStatus;
 import com.risk.dshr.entity.enums.PluginVersionStatus;
 import com.risk.dshr.repository.PluginRepository;
 import com.risk.dshr.repository.PluginVersionRepository;
+import com.risk.dshr.repository.PluginDependencyRepository;
+import com.risk.dshr.repository.CompatibilityClaimRepository;
+import com.risk.dshr.repository.CompatibilityRelationRepository;
 import com.risk.dshr.security.CurrentUser;
 import com.risk.dshr.service.dto.*;
 import jakarta.persistence.EntityNotFoundException;
@@ -30,6 +33,9 @@ public class PublisherService {
 
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
+    private final PluginDependencyRepository dependencyRepository;
+    private final CompatibilityClaimRepository claimRepository;
+    private final CompatibilityRelationRepository relationRepository;
 
     public PublisherService(
             PluginCatalogService pluginCatalogService,
@@ -37,7 +43,10 @@ public class PublisherService {
             DependencyConstraintService dependencyConstraintService,
             CompatibilityRelationService compatibilityRelationService,
             PluginRepository pluginRepository,
-            PluginVersionRepository pluginVersionRepository
+            PluginVersionRepository pluginVersionRepository,
+            PluginDependencyRepository dependencyRepository,
+            CompatibilityClaimRepository claimRepository,
+            CompatibilityRelationRepository relationRepository
     ) {
         this.pluginCatalogService = pluginCatalogService;
         this.compatibilityClaimService = compatibilityClaimService;
@@ -45,6 +54,9 @@ public class PublisherService {
         this.compatibilityRelationService = compatibilityRelationService;
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
+        this.dependencyRepository = dependencyRepository;
+        this.claimRepository = claimRepository;
+        this.relationRepository = relationRepository;
     }
 
     /**
@@ -138,6 +150,61 @@ public class PublisherService {
         return pluginCatalogService.findPluginVersions(pluginId)
                 .stream()
                 .map(PublisherPluginVersionResponse::from)
+                .toList();
+    }
+
+    /**
+     * 查询本人插件版本的依赖声明。
+     */
+    public List<PublisherDependencyResponse> findDependencies(
+            CurrentUser currentUser,
+            Long pluginVersionId
+    ) {
+        requirePublisher(currentUser);
+
+        // 必须先检查版本归属，不能只凭 ID 直接查询。
+        requireOwnedPluginVersion(currentUser, pluginVersionId);
+
+        return dependencyRepository
+                .findByPluginVersion_Id(pluginVersionId)
+                .stream()
+                .map(PublisherDependencyResponse::from)
+                .toList();
+    }
+
+    /**
+     * 查询本人插件版本的宿主兼容性声明。
+     */
+    public List<PublisherClaimResponse> findClaims(
+            CurrentUser currentUser,
+            Long pluginVersionId
+    ) {
+        requirePublisher(currentUser);
+
+        // 不存在和不属于当前发布者统一按 404 处理。
+        requireOwnedPluginVersion(currentUser, pluginVersionId);
+
+        return claimRepository
+                .findByPluginVersion_Id(pluginVersionId)
+                .stream()
+                .map(PublisherClaimResponse::from)
+                .toList();
+    }
+
+    /**
+     * 查询当前发布者自己提交的人工关系。
+     */
+    public List<PublisherRelationResponse> findMyRelations(
+            CurrentUser currentUser
+    ) {
+        requirePublisher(currentUser);
+
+        return relationRepository
+                .findByCreatedBy_IdOrderByCreatedAtDesc(
+                        currentUser.userId()
+                )
+                .stream()
+                .map(PublisherRelationResponse::from)
                 .toList();
     }
 

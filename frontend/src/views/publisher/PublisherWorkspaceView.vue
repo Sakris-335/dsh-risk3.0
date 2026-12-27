@@ -1,0 +1,1161 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+
+import { ApiHttpError } from '../../api/http'
+import {
+  getActiveDshVersions
+} from '../../api/compatibility'
+import {
+  createPublisherClaim,
+  createPublisherDependency,
+  createPublisherPlugin,
+  createPublisherRelation,
+  createPublisherVersion,
+  getMyPlugins,
+  getPublisherClaims,
+  getPublisherDependencies,
+  getPublisherRelations,
+  getPublisherVersions,
+  submitPublisherReview
+} from '../../api/publisher'
+
+import type {
+  DshVersion,
+  PublisherPlugin,
+  PublisherPluginVersion,
+  PublisherDependency,
+  PublisherClaim,
+  PublisherRelation
+} from '../../types/api'
+
+import type {
+  PublisherPluginCreateRequest,
+  PublisherVersionCreateRequest
+} from '../../api/publisher'
+
+const route = useRoute()
+const router = useRouter()
+
+const loading = ref(false)
+const saving = ref(false)
+const errorMessage = ref('')
+
+const plugins = ref<PublisherPlugin[]>([])
+const versions = ref<PublisherPluginVersion[]>([])
+const dependencies = ref<PublisherDependency[]>([])
+const claims = ref<PublisherClaim[]>([])
+const relations = ref<PublisherRelation[]>([])
+const hostVersions = ref<DshVersion[]>([])
+
+const selectedPluginId = ref<number | undefined>()
+const selectedVersionId = ref<number | undefined>()
+
+const allVersions = ref<Array<{
+  id: number
+  pluginId: number
+  pluginName: string
+  version: string
+}>>([])
+
+const pluginDialogVisible = ref(false)
+const versionDialogVisible = ref(false)
+
+const pluginForm = ref<PublisherPluginCreateRequest>({
+  name: '',
+  authorPrefix: '',
+  packageName: '',
+  repoUrl: '',
+  repoUrlNorm: '',
+  summary: '',
+  description: ''
+})
+
+const versionForm = ref<PublisherVersionCreateRequest>({
+  version: '',
+  packageVersion: '',
+  releaseNotes: '',
+  releaseDate: null,
+  sourceUrl: ''
+})
+
+const dependencyForm = ref({
+  dependencyName: '',
+  rawConstraint: '',
+  evidenceUrl: ''
+})
+
+const claimForm = ref({
+  dshVersionId: undefined as number | undefined,
+  supportStatus: 'SUPPORTED' as
+    'SUPPORTED' | 'UNSUPPORTED' | 'UNKNOWN',
+  evidenceUrl: ''
+})
+
+const relationForm = ref({
+  pluginVersionAId: undefined as number | undefined,
+  pluginVersionBId: undefined as number | undefined,
+  relationType: 'CONFLICT' as 'CONFLICT' | 'REQUIRES',
+  description: '',
+  evidenceUrl: ''
+})
+
+const tabs = [
+  { name: 'overview', label: '工作台概览', path: '/publisher' },
+  { name: 'plugins', label: '我的插件', path: '/publisher/plugins' },
+  { name: 'versions', label: '版本管理', path: '/publisher/versions' },
+  { name: 'dependencies', label: '依赖声明', path: '/publisher/dependencies' },
+  { name: 'claims', label: '宿主兼容声明', path: '/publisher/claims' },
+  { name: 'relations', label: '人工关系', path: '/publisher/relations' }
+]
+
+const activeTab = computed(() => {
+  const found = tabs.find(item => item.path === route.path)
+  return found?.name || 'overview'
+})
+
+const pendingPluginCount = computed(() =>
+  plugins.value.filter(item => item.status === 'PENDING').length
+)
+
+const publishedPluginCount = computed(() =>
+  plugins.value.filter(item => item.status === 'PUBLISHED').length
+)
+
+function showError(error: unknown, fallback: string) {
+  if (error instanceof ApiHttpError) {
+    if (error.status === 401) {
+      errorMessage.value = '登录状态已失效，请重新登录。'
+      ElMessage.error(errorMessage.value)
+      router.replace({
+        name: 'Login',
+        query: { redirect: route.fullPath }
+      })
+      return
+    }
+
+    if (error.status === 403) {
+      errorMessage.value = '当前账号没有发布者权限，请使用 PUBLISHER 账号登录。'
+      ElMessage.error(errorMessage.value)
+      return
+    }
+
+    if (error.status === 404) {
+      errorMessage.value = '资源不存在或不属于当前发布者，无法访问。'
+      ElMessage.error(errorMessage.value)
+      return
+    }
+
+    errorMessage.value = error.message || fallback
+    ElMessage.error(errorMessage.value)
+    return
+  }
+
+  errorMessage.value = error instanceof Error
+    ? error.message
+    : fallback
+
+  ElMessage.error(errorMessage.value)
+}
+
+function statusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    DRAFT: '草稿',
+    PENDING: '待审核',
+    PUBLISHED: '已发布',
+    REJECTED: '已驳回',
+    DELISTED: '已下架',
+    ACTIVE: '有效',
+    VERIFIED: '审核通过',
+    UNKNOWN: '未知',
+    SUPPORTED: '支持',
+    UNSUPPORTED: '不支持',
+    SUCCESS: '解析成功',
+    PARSED: '解析成功',
+    FAILED: '解析失败',
+    UNSUPPORTED_SYNTAX: '暂不支持的语法',
+    CONFLICT: '互斥',
+    REQUIRES: '依赖'
+  }
+
+  return labels[status] || status || '—'
+}
+
+function statusType(status: string):
+  'success' | 'warning' | 'danger' | 'info' {
+  if (['PUBLISHED', 'VERIFIED', 'ACTIVE', 'PARSED'].includes(status)) {
+    return 'success'
+  }
+  if (['PENDING', 'DRAFT', 'UNKNOWN'].includes(status)) {
+    return 'warning'
+  }
+  if (['REJECTED', 'DELISTED', 'FAILED', 'UNSUPPORTED'].includes(status)) {
+    return 'danger'
+  }
+  return 'info'
+}
+
+function navigateTab(name: string | number) {
+  const tab = tabs.find(item => item.name === String(name))
+  if (tab) {
+    router.push(tab.path)
+  }
+}
+
+function normalizeRepoUrl(value: string): string {
+  try {
+    const url = new URL(value.trim())
+    const pathname = url.pathname
+      .replace(/\.git$/i, '')
+      .replace(/\/+$/, '')
+
+    return `${url.protocol}//${url.host.toLowerCase()}${pathname}`.toLowerCase()
+  } catch {
+    return value.trim().replace(/\/+$/, '').toLowerCase()
+  }
+}
+
+async function loadPlugins() {
+  loading.value = true
+  errorMessage.value = ''
+
+  try {
+    plugins.value = await getMyPlugins()
+
+    if (
+      !selectedPluginId.value ||
+      !plugins.value.some(item => item.id === selectedPluginId.value)
+    ) {
+      selectedPluginId.value = plugins.value[0]?.id
+    }
+
+    if (selectedPluginId.value) {
+      await loadVersions(selectedPluginId.value)
+    } else {
+      versions.value = []
+      selectedVersionId.value = undefined
+    }
+
+    await loadAllVersionChoices()
+  } catch (error) {
+    showError(error, '本人插件列表加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadVersions(pluginId: number) {
+  versions.value = await getPublisherVersions(pluginId)
+
+  if (
+    !selectedVersionId.value ||
+    !versions.value.some(item => item.id === selectedVersionId.value)
+  ) {
+    selectedVersionId.value = versions.value[0]?.id
+  }
+
+  if (selectedVersionId.value) {
+    await loadVersionRecords(selectedVersionId.value)
+  } else {
+    dependencies.value = []
+    claims.value = []
+  }
+}
+
+async function loadVersionRecords(versionId: number) {
+  const [dependencyResult, claimResult] = await Promise.all([
+    getPublisherDependencies(versionId),
+    getPublisherClaims(versionId)
+  ])
+
+  dependencies.value = dependencyResult
+  claims.value = claimResult
+}
+
+async function loadAllVersionChoices() {
+  const results = await Promise.all(
+    plugins.value.map(async plugin => {
+      const items = await getPublisherVersions(plugin.id)
+      return items.map(version => ({
+        id: version.id,
+        pluginId: plugin.id,
+        pluginName: plugin.name,
+        version: version.version
+      }))
+    })
+  )
+
+  allVersions.value = results.flat()
+}
+
+async function loadRelations() {
+  relations.value = await getPublisherRelations()
+}
+
+async function loadHosts() {
+  hostVersions.value = await getActiveDshVersions()
+}
+
+async function selectPlugin(pluginId: number) {
+  selectedPluginId.value = pluginId
+  selectedVersionId.value = undefined
+
+  try {
+    await loadVersions(pluginId)
+  } catch (error) {
+    showError(error, '插件版本加载失败')
+  }
+}
+
+async function selectPluginAndNavigate(pluginId: number) {
+  await router.push('/publisher/versions')
+  await selectPlugin(pluginId)
+}
+
+async function selectVersion(versionId: number) {
+  selectedVersionId.value = versionId
+
+  try {
+    await loadVersionRecords(versionId)
+  } catch (error) {
+    showError(error, '版本声明信息加载失败')
+  }
+}
+
+async function refreshWorkspace() {
+  try {
+    await Promise.all([
+      loadPlugins(),
+      loadRelations(),
+      loadHosts()
+    ])
+  } catch (error) {
+    showError(error, '工作台数据刷新失败')
+  }
+}
+
+async function submitReview(
+  targetType: 'PLUGIN' | 'CLAIM' | 'MANUAL_RELATION',
+  targetId: number
+) {
+  await submitPublisherReview(targetType, targetId)
+}
+
+async function savePlugin() {
+  if (!pluginForm.value.name.trim() || !pluginForm.value.repoUrl.trim()) {
+    ElMessage.warning('插件名称和仓库地址不能为空')
+    return
+  }
+
+  saving.value = true
+
+  try {
+    const repoUrl = pluginForm.value.repoUrl.trim()
+    const created = await createPublisherPlugin({
+      ...pluginForm.value,
+      name: pluginForm.value.name.trim(),
+      repoUrl,
+      repoUrlNorm: normalizeRepoUrl(repoUrl)
+    })
+
+    pluginDialogVisible.value = false
+    pluginForm.value = {
+      name: '',
+      authorPrefix: '',
+      packageName: '',
+      repoUrl: '',
+      repoUrlNorm: '',
+      summary: '',
+      description: ''
+    }
+
+    try {
+      await submitReview('PLUGIN', created.id)
+      ElMessage.success('插件登记成功，已提交审核')
+    } catch (error) {
+      ElMessage.warning(
+        error instanceof Error
+          ? `插件已创建，但提交审核失败：${error.message}`
+          : '插件已创建，请在我的插件中手动提交审核'
+      )
+    }
+
+    await loadPlugins()
+  } catch (error) {
+    showError(error, '插件登记失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function submitPluginForReview(plugin: PublisherPlugin) {
+  if (plugin.status !== 'DRAFT') {
+    ElMessage.warning('只有草稿状态的插件可以提交审核')
+    return
+  }
+
+  try {
+    await submitReview('PLUGIN', plugin.id)
+    ElMessage.success('插件已提交审核')
+    await loadPlugins()
+  } catch (error) {
+    showError(error, '插件审核提交失败')
+  }
+}
+
+async function saveVersion() {
+  if (!selectedPluginId.value) {
+    ElMessage.warning('请先选择插件')
+    return
+  }
+
+  if (!versionForm.value.version.trim()) {
+    ElMessage.warning('插件版本号不能为空')
+    return
+  }
+
+  saving.value = true
+
+  try {
+    await createPublisherVersion(selectedPluginId.value, {
+      ...versionForm.value,
+      version: versionForm.value.version.trim(),
+      releaseDate: versionForm.value.releaseDate || null
+    })
+
+    versionDialogVisible.value = false
+    versionForm.value = {
+      version: '',
+      packageVersion: '',
+      releaseNotes: '',
+      releaseDate: null,
+      sourceUrl: ''
+    }
+
+    ElMessage.success('插件版本登记成功')
+    await loadVersions(selectedPluginId.value)
+    await loadAllVersionChoices()
+  } catch (error) {
+    showError(error, '插件版本登记失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveDependency() {
+  if (!selectedVersionId.value) {
+    ElMessage.warning('请先选择插件版本')
+    return
+  }
+
+  if (
+    !dependencyForm.value.dependencyName.trim() ||
+    !dependencyForm.value.rawConstraint.trim()
+  ) {
+    ElMessage.warning('依赖名称和版本约束不能为空')
+    return
+  }
+
+  saving.value = true
+
+  try {
+    await createPublisherDependency(selectedVersionId.value, {
+      dependencyName: dependencyForm.value.dependencyName.trim(),
+      rawConstraint: dependencyForm.value.rawConstraint.trim(),
+      sourceType: 'MANUAL',
+      evidenceUrl: dependencyForm.value.evidenceUrl.trim() || undefined
+    })
+
+    dependencyForm.value = {
+      dependencyName: '',
+      rawConstraint: '',
+      evidenceUrl: ''
+    }
+
+    ElMessage.success('依赖声明登记成功')
+    await loadVersionRecords(selectedVersionId.value)
+  } catch (error) {
+    showError(error, '依赖声明登记失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveClaim() {
+  if (!selectedVersionId.value || !claimForm.value.dshVersionId) {
+    ElMessage.warning('请选择插件版本和 DSH 宿主版本')
+    return
+  }
+
+  saving.value = true
+
+  try {
+    const created = await createPublisherClaim(selectedVersionId.value, {
+      dshVersionId: claimForm.value.dshVersionId,
+      supportStatus: claimForm.value.supportStatus,
+      sourceType: 'MANUAL',
+      evidenceUrl: claimForm.value.evidenceUrl.trim() || undefined
+    })
+
+    await submitReview('CLAIM', created.id)
+
+    ElMessage.success('兼容性声明已提交审核')
+    claimForm.value.evidenceUrl = ''
+    await loadVersionRecords(selectedVersionId.value)
+  } catch (error) {
+    showError(error, '兼容性声明提交失败')
+    if (selectedVersionId.value) {
+      await loadVersionRecords(selectedVersionId.value).catch(() => undefined)
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveRelation() {
+  const a = relationForm.value.pluginVersionAId
+  const b = relationForm.value.pluginVersionBId
+
+  if (!a || !b) {
+    ElMessage.warning('请选择两个插件版本')
+    return
+  }
+
+  if (a === b) {
+    ElMessage.warning('不能将同一个插件版本与自身建立关系')
+    return
+  }
+
+  saving.value = true
+
+  try {
+    const created = await createPublisherRelation({
+      pluginVersionAId: a,
+      pluginVersionBId: b,
+      relationType: relationForm.value.relationType,
+      description: relationForm.value.description.trim() || undefined,
+      evidenceUrl: relationForm.value.evidenceUrl.trim() || undefined
+    })
+
+    await submitReview('MANUAL_RELATION', created.id)
+
+    ElMessage.success('人工关系已提交审核')
+    relationForm.value.description = ''
+    relationForm.value.evidenceUrl = ''
+    await loadRelations()
+  } catch (error) {
+    showError(error, '人工关系提交失败')
+    await loadRelations().catch(() => undefined)
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(() => {
+  refreshWorkspace()
+})
+</script>
+
+<template>
+  <div class="publisher-page">
+    <section class="page-heading">
+      <div>
+        <h1>发布者工作台</h1>
+        <p>
+          管理本人登记的插件、版本、依赖约束、宿主兼容性声明和人工关系。
+          所有提交均由服务端执行归属校验和业务状态校验。
+        </p>
+      </div>
+
+      <el-button :loading="loading" @click="refreshWorkspace">
+        刷新数据
+      </el-button>
+    </section>
+
+    <el-alert
+      v-if="errorMessage"
+      type="error"
+      :closable="false"
+      show-icon
+      :title="errorMessage"
+    />
+
+    <el-tabs
+      :model-value="activeTab"
+      type="border-card"
+      @tab-change="navigateTab"
+    >
+      <el-tab-pane
+        v-for="tab in tabs"
+        :key="tab.name"
+        :name="tab.name"
+        :label="tab.label"
+      />
+    </el-tabs>
+
+    <template v-if="activeTab === 'overview'">
+      <el-row :gutter="16">
+        <el-col :xs="24" :sm="8">
+          <el-card shadow="never">
+            <div class="metric-label">我的插件</div>
+            <div class="metric-value">{{ plugins.length }}</div>
+          </el-card>
+        </el-col>
+        <el-col :xs="24" :sm="8">
+          <el-card shadow="never">
+            <div class="metric-label">待审核插件</div>
+            <div class="metric-value">{{ pendingPluginCount }}</div>
+          </el-card>
+        </el-col>
+        <el-col :xs="24" :sm="8">
+          <el-card shadow="never">
+            <div class="metric-label">已发布插件</div>
+            <div class="metric-value">{{ publishedPluginCount }}</div>
+          </el-card>
+        </el-col>
+      </el-row>
+
+      <el-card shadow="never" class="section-card">
+        <template #header>
+          <strong>发布者操作指引</strong>
+        </template>
+        <el-steps :active="1" finish-status="success" simple>
+          <el-step title="登记插件" />
+          <el-step title="提交插件审核" />
+          <el-step title="登记插件版本" />
+          <el-step title="补充依赖与兼容声明" />
+          <el-step title="提交声明审核" />
+        </el-steps>
+        <p class="muted">
+          插件主体审核通过后才会公开展示。依赖解析状态由后端解析器生成，
+          未知或解析失败不会被前端当作兼容。
+        </p>
+        <el-button type="primary" @click="navigateTab('plugins')">
+          管理我的插件
+        </el-button>
+      </el-card>
+    </template>
+
+    <template v-else-if="activeTab === 'plugins'">
+      <el-card shadow="never" class="section-card">
+        <template #header>
+          <div class="card-header">
+            <strong>我的插件</strong>
+            <el-button type="primary" @click="pluginDialogVisible = true">
+              登记新插件
+            </el-button>
+          </div>
+        </template>
+
+        <el-table v-loading="loading" :data="plugins" stripe>
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="name" label="插件名称" min-width="160" />
+          <el-table-column prop="authorPrefix" label="作者前缀" min-width="120" />
+          <el-table-column prop="packageName" label="包名" min-width="150" />
+          <el-table-column label="状态" width="120">
+            <template #default="{ row }">
+              <el-tag :type="statusType(row.status)" effect="plain">
+                {{ statusLabel(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="更新时间" min-width="170">
+            <template #default="{ row }">
+              {{ row.updatedAt ? new Date(row.updatedAt).toLocaleString() : '—' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                v-if="row.status === 'DRAFT'"
+                link
+                type="primary"
+                @click="submitPluginForReview(row)"
+              >
+                提交审核
+              </el-button>
+              <el-button
+                link
+                @click="selectPluginAndNavigate(row.id)"
+              >
+                版本管理
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-empty
+          v-if="!loading && plugins.length === 0"
+          description="还没有登记插件"
+        >
+          <el-button type="primary" @click="pluginDialogVisible = true">
+            登记第一个插件
+          </el-button>
+        </el-empty>
+      </el-card>
+    </template>
+
+    <template v-else-if="activeTab === 'versions'">
+      <el-card shadow="never" class="section-card">
+        <template #header>
+          <div class="card-header">
+            <strong>插件版本管理</strong>
+            <el-button
+              type="primary"
+              :disabled="!selectedPluginId"
+              @click="versionDialogVisible = true"
+            >
+              登记新版本
+            </el-button>
+          </div>
+        </template>
+
+        <el-form inline>
+          <el-form-item label="选择插件">
+            <el-select
+              :model-value="selectedPluginId"
+              placeholder="请选择本人插件"
+              @change="selectPlugin"
+            >
+              <el-option
+                v-for="plugin in plugins"
+                :key="plugin.id"
+                :label="`${plugin.name}（${statusLabel(plugin.status)}）`"
+                :value="plugin.id"
+              />
+            </el-select>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="versions" stripe>
+          <el-table-column prop="id" label="版本 ID" width="100" />
+          <el-table-column prop="version" label="版本号" min-width="120" />
+          <el-table-column prop="packageVersion" label="包版本" min-width="120" />
+          <el-table-column prop="releaseDate" label="发布日期" min-width="120" />
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="statusType(row.status)" effect="plain">
+                {{ statusLabel(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="创建时间" min-width="170">
+            <template #default="{ row }">
+              {{ new Date(row.createdAt).toLocaleString() }}
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-empty v-if="selectedPluginId && versions.length === 0" description="该插件暂无版本" />
+      </el-card>
+    </template>
+
+    <template v-else-if="activeTab === 'dependencies'">
+      <el-card shadow="never" class="section-card">
+        <template #header>
+          <strong>依赖约束登记</strong>
+        </template>
+
+        <el-form inline>
+          <el-form-item label="插件">
+            <el-select
+              :model-value="selectedPluginId"
+              placeholder="选择插件"
+              @change="selectPlugin"
+            >
+              <el-option
+                v-for="plugin in plugins"
+                :key="plugin.id"
+                :label="plugin.name"
+                :value="plugin.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="插件版本">
+            <el-select
+              :model-value="selectedVersionId"
+              placeholder="选择版本"
+              @change="selectVersion"
+            >
+              <el-option
+                v-for="version in versions"
+                :key="version.id"
+                :label="version.version"
+                :value="version.id"
+              />
+            </el-select>
+          </el-form-item>
+        </el-form>
+
+        <el-form label-width="120px" class="entry-form">
+          <el-form-item label="依赖模块名称">
+            <el-input v-model="dependencyForm.dependencyName" maxlength="200" />
+          </el-form-item>
+          <el-form-item label="原始版本约束">
+            <el-input
+              v-model="dependencyForm.rawConstraint"
+              maxlength="500"
+              placeholder="例如：^1.2.0、>=2.0.0 <3.0.0"
+            />
+          </el-form-item>
+          <el-form-item label="证据地址">
+            <el-input v-model="dependencyForm.evidenceUrl" maxlength="500" />
+          </el-form-item>
+          <el-form-item>
+            <el-button
+              type="primary"
+              :loading="saving"
+              :disabled="!selectedVersionId"
+              @click="saveDependency"
+            >
+              登记依赖
+            </el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="dependencies" stripe>
+          <el-table-column prop="dependencyName" label="依赖模块" min-width="160" />
+          <el-table-column prop="rawConstraint" label="原始约束" min-width="180" />
+          <el-table-column prop="normalizedConstraint" label="规范化约束" min-width="180" />
+          <el-table-column label="解析状态" width="130">
+            <template #default="{ row }">
+              <el-tag :type="statusType(row.parseStatus)" effect="plain">
+                {{ statusLabel(row.parseStatus) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="parserVersion" label="解析器版本" width="130" />
+        </el-table>
+
+        <el-empty
+          v-if="selectedVersionId && dependencies.length === 0"
+          description="该版本还没有登记依赖"
+        />
+      </el-card>
+    </template>
+
+    <template v-else-if="activeTab === 'claims'">
+      <el-card shadow="never" class="section-card">
+        <template #header>
+          <strong>宿主兼容性声明</strong>
+        </template>
+
+        <el-form inline>
+          <el-form-item label="插件">
+            <el-select
+              :model-value="selectedPluginId"
+              placeholder="选择插件"
+              @change="selectPlugin"
+            >
+              <el-option
+                v-for="plugin in plugins"
+                :key="plugin.id"
+                :label="plugin.name"
+                :value="plugin.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="插件版本">
+            <el-select
+              :model-value="selectedVersionId"
+              placeholder="选择版本"
+              @change="selectVersion"
+            >
+              <el-option
+                v-for="version in versions"
+                :key="version.id"
+                :label="version.version"
+                :value="version.id"
+              />
+            </el-select>
+          </el-form-item>
+        </el-form>
+
+        <el-form label-width="120px" class="entry-form">
+          <el-form-item label="DSH 宿主版本">
+            <el-select
+              v-model="claimForm.dshVersionId"
+              placeholder="选择 ACTIVE 宿主版本"
+            >
+              <el-option
+                v-for="host in hostVersions"
+                :key="host.id"
+                :label="`${host.version} · ${host.channel}`"
+                :value="host.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="兼容性结论">
+            <el-select v-model="claimForm.supportStatus">
+              <el-option label="支持" value="SUPPORTED" />
+              <el-option label="不支持" value="UNSUPPORTED" />
+              <el-option label="未知" value="UNKNOWN" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="证据地址">
+            <el-input v-model="claimForm.evidenceUrl" maxlength="500" />
+          </el-form-item>
+          <el-form-item>
+            <el-button
+              type="primary"
+              :loading="saving"
+              :disabled="!selectedVersionId"
+              @click="saveClaim"
+            >
+              提交声明并申请审核
+            </el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="claims" stripe>
+          <el-table-column prop="dshVersionId" label="宿主版本 ID" width="120" />
+          <el-table-column label="声明结论" width="120">
+            <template #default="{ row }">
+              {{ statusLabel(row.supportStatus) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="审核状态" width="130">
+            <template #default="{ row }">
+              <el-tag :type="statusType(row.reviewStatus)" effect="plain">
+                {{ statusLabel(row.reviewStatus) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="evidenceUrl" label="证据地址" min-width="200" />
+          <el-table-column prop="createdAt" label="提交时间" min-width="170" />
+        </el-table>
+
+        <el-empty
+          v-if="selectedVersionId && claims.length === 0"
+          description="该版本还没有宿主兼容性声明"
+        />
+      </el-card>
+    </template>
+
+    <template v-else-if="activeTab === 'relations'">
+      <el-card shadow="never" class="section-card">
+        <template #header>
+          <strong>人工关系提交</strong>
+        </template>
+
+        <el-alert
+          type="info"
+          :closable="false"
+          title="当前接口要求关系双方的插件版本均属于当前发布者。人工关系提交后进入审核，只有审核通过的 MANUAL 关系才参与正式组合检查。"
+        />
+
+        <el-form label-width="130px" class="entry-form">
+          <el-form-item label="插件版本 A">
+            <el-select
+              v-model="relationForm.pluginVersionAId"
+              filterable
+              placeholder="选择本人插件版本"
+            >
+              <el-option
+                v-for="version in allVersions"
+                :key="version.id"
+                :label="`${version.pluginName} · ${version.version}`"
+                :value="version.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="插件版本 B">
+            <el-select
+              v-model="relationForm.pluginVersionBId"
+              filterable
+              placeholder="选择另一个本人插件版本"
+            >
+              <el-option
+                v-for="version in allVersions"
+                :key="version.id"
+                :label="`${version.pluginName} · ${version.version}`"
+                :value="version.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="关系类型">
+            <el-select v-model="relationForm.relationType">
+              <el-option label="互斥（不能同时使用）" value="CONFLICT" />
+              <el-option label="依赖关系（仅登记）" value="REQUIRES" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="关系说明">
+            <el-input
+              v-model="relationForm.description"
+              type="textarea"
+              :rows="3"
+            />
+          </el-form-item>
+          <el-form-item label="证据地址">
+            <el-input v-model="relationForm.evidenceUrl" maxlength="500" />
+          </el-form-item>
+          <el-form-item>
+            <el-button
+              type="primary"
+              :loading="saving"
+              :disabled="allVersions.length < 2"
+              @click="saveRelation"
+            >
+              提交关系并申请审核
+            </el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="relations" stripe>
+          <el-table-column prop="id" label="关系 ID" width="90" />
+          <el-table-column prop="pluginVersionAId" label="版本 A ID" width="110" />
+          <el-table-column prop="pluginVersionBId" label="版本 B ID" width="110" />
+          <el-table-column label="关系类型" width="120">
+            <template #default="{ row }">
+              {{ statusLabel(row.relationType) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="审核状态" width="120">
+            <template #default="{ row }">
+              <el-tag :type="statusType(row.status)" effect="plain">
+                {{ statusLabel(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="description" label="关系说明" min-width="180" />
+          <el-table-column prop="createdAt" label="提交时间" min-width="170" />
+        </el-table>
+
+        <el-empty
+          v-if="relations.length === 0"
+          description="还没有提交人工关系"
+        />
+      </el-card>
+    </template>
+
+    <el-dialog
+      v-model="pluginDialogVisible"
+      title="登记新插件"
+      width="620px"
+      destroy-on-close
+    >
+      <el-form label-width="110px">
+        <el-form-item label="插件名称" required>
+          <el-input v-model="pluginForm.name" maxlength="150" />
+        </el-form-item>
+        <el-form-item label="作者前缀">
+          <el-input v-model="pluginForm.authorPrefix" maxlength="100" />
+        </el-form-item>
+        <el-form-item label="包名">
+          <el-input v-model="pluginForm.packageName" maxlength="200" />
+        </el-form-item>
+        <el-form-item label="仓库地址" required>
+          <el-input v-model="pluginForm.repoUrl" maxlength="500" />
+        </el-form-item>
+        <el-form-item label="插件摘要">
+          <el-input v-model="pluginForm.summary" maxlength="500" />
+        </el-form-item>
+        <el-form-item label="详细说明">
+          <el-input v-model="pluginForm.description" type="textarea" :rows="4" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pluginDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="savePlugin">
+          创建并提交审核
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="versionDialogVisible"
+      title="登记插件版本"
+      width="620px"
+      destroy-on-close
+    >
+      <el-form label-width="110px">
+        <el-form-item label="版本号" required>
+          <el-input v-model="versionForm.version" maxlength="80" />
+        </el-form-item>
+        <el-form-item label="包版本">
+          <el-input v-model="versionForm.packageVersion" maxlength="80" />
+        </el-form-item>
+        <el-form-item label="发布日期">
+          <el-date-picker
+            v-model="versionForm.releaseDate"
+            value-format="YYYY-MM-DD"
+            type="date"
+            placeholder="选择发布日期"
+          />
+        </el-form-item>
+        <el-form-item label="来源地址">
+          <el-input v-model="versionForm.sourceUrl" maxlength="500" />
+        </el-form-item>
+        <el-form-item label="发行说明">
+          <el-input v-model="versionForm.releaseNotes" type="textarea" :rows="4" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="versionDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveVersion">
+          保存版本
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.publisher-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.page-heading,
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.page-heading h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+
+.page-heading p,
+.muted,
+.metric-label {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.page-heading p {
+  margin: 0;
+}
+
+.section-card {
+  margin-top: 16px;
+}
+
+.metric-label {
+  margin-bottom: 8px;
+}
+
+.metric-value {
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.entry-form {
+  max-width: 760px;
+  margin: 22px 0;
+}
+
+@media (max-width: 700px) {
+  .page-heading,
+  .card-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>

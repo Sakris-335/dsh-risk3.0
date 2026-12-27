@@ -87,6 +87,59 @@ public class PublisherController {
     }
 
     /**
+     * 查询本人插件版本的依赖声明。
+     */
+    @GetMapping("/plugin-versions/{versionId}/dependencies")
+    public ResponseEntity<ApiResponse<List<PublisherDependencyResponse>>>
+    findDependencies(
+            @AuthenticationPrincipal CurrentUser currentUser,
+            @PathVariable Long versionId
+    ) {
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        publisherService.findDependencies(
+                                currentUser,
+                                versionId
+                        )
+                )
+        );
+    }
+
+    /**
+     * 查询本人插件版本的宿主兼容性声明。
+     */
+    @GetMapping("/plugin-versions/{versionId}/claims")
+    public ResponseEntity<ApiResponse<List<PublisherClaimResponse>>>
+    findClaims(
+            @AuthenticationPrincipal CurrentUser currentUser,
+            @PathVariable Long versionId
+    ) {
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        publisherService.findClaims(
+                                currentUser,
+                                versionId
+                        )
+                )
+        );
+    }
+
+    /**
+     * 查询当前发布者提交的人工关系。
+     */
+    @GetMapping("/relations")
+    public ResponseEntity<ApiResponse<List<PublisherRelationResponse>>>
+    findMyRelations(
+            @AuthenticationPrincipal CurrentUser currentUser
+    ) {
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        publisherService.findMyRelations(currentUser)
+                )
+        );
+    }
+
+    /**
      * 提交插件版本的 DSH 兼容性声明。
      */
     @PostMapping("/plugin-versions/{versionId}/claims")
