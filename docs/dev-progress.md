@@ -42,10 +42,11 @@
 - 20.0-B 公开插件目录与生态统计：后端新增 PublicPluginCatalogService/Controller、PublicStatisticsService/Controller、Repository 公开查询、SecurityConfig 公开路由；前端新增 plugins API、类型、PluginListView、PluginDetailView、路由；PublicPluginCatalogServiceTest 3 项、上下文/安全 5 项通过；npm type-check/build 通过；真实后端公开接口冒烟：stats/overview 200，plugins?page=0&size=10 200（空数据），匿名 admin/statistics/overview 401；未跑并发全量，预计 561；提交 `0865508`。
 - 20.0-C 组合检查与报告：后端 CombinationCheckResponse.Finding 增加 evidence、服务填充；前端 compatibility API、ApiHttpError 状态码区分、CompatibilityCheckView、CheckReportView、类型与路由（requiresAuth）；type-check/build 通过；后端 CombinationCheckControllerIntegrationTest 9、CombinationCheckSecurityTest 4、CombinationCompatibilityCheckServiceTest 7 共 20 项通过；未跑全量，预计 561；提交 `b2062dc`。构建环境卫生：npm build 初次因本机内存不足失败，关闭 Agent 浏览器后成功；已清理检查页未使用变量并修正 TS 类型错误。
 - 20.0-D 检查历史：后端 CombinationCompatibilityCheckService 在 constraintSnapshot 中独立持久化 algorithmStatus；前端 CheckHistoryView、compatibility API 分页、CheckRecordSummary、CheckReportView 优先读持久化状态并兼容旧 query、router 接入历史页；后端 CheckRecordQueryServiceTest 7 + CheckRecordControllerIntegrationTest 7 + CombinationCompatibilityCheckServiceTest 7 = 21 项通过；npm type-check/build 通过；无新增测试；未跑全量，预计 561；提交 `0bd03b5`。
+- 20.0-E 发布者工作台：后端 PublisherService/Controller 增加本人依赖/声明/关系只读查询接口（查询前校验发布者权限与版本归属），CompatibilityRelationRepository 增加按创建者查询；前端 PublisherWorkspaceView（我的插件、版本、依赖登记、兼容声明、人工关系、审核状态）、publisher API/types、router、PublisherConfirmationsPlaceholderView（20.0-F 入口占位）；PublisherServiceTest 补 mock；后端 PublisherServiceTest 8 + PublisherControllerIntegrationTest 8 + ReviewControllerIntegrationTest 12 = 28 项通过；npm type-check/build 通过；无新增测试；未跑全量，预计 561；提交 `f036c71`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A、20.0-B、20.0-C、20.0-D 已完成；继续 20.0-E 发布者工作台及后续页面，最后 20.1 前后端联调/E2E。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A、20.0-B、20.0-C、20.0-D、20.0-E 已完成；继续 20.0-F 宿主重新确认及后续页面，最后 20.1 前后端联调/E2E。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
