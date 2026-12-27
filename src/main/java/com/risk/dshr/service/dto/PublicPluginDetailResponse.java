@@ -15,12 +15,34 @@ public record PublicPluginDetailResponse(
         String description,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
-        List<PublicPluginVersionResponse> versions
+        List<PublicPluginVersionResponse> versions,
+        List<PublicCompatibilityClaimResponse> compatibilityClaims,
+        List<PublicCompatibilityRelationResponse> relations,
+        List<PublicConflictCandidateResponse> conflictCandidates
 ) {
 
+    /**
+     * 兼容原有工厂方法。
+     */
     public static PublicPluginDetailResponse from(
             Plugin plugin,
             List<PublicPluginVersionResponse> versions
+    ) {
+        return from(
+                plugin,
+                versions,
+                List.of(),
+                List.of(),
+                List.of()
+        );
+    }
+
+    public static PublicPluginDetailResponse from(
+            Plugin plugin,
+            List<PublicPluginVersionResponse> versions,
+            List<PublicCompatibilityClaimResponse> compatibilityClaims,
+            List<PublicCompatibilityRelationResponse> relations,
+            List<PublicConflictCandidateResponse> conflictCandidates
     ) {
         return new PublicPluginDetailResponse(
                 plugin.getId(),
@@ -32,7 +54,10 @@ public record PublicPluginDetailResponse(
                 plugin.getDescription(),
                 plugin.getCreatedAt(),
                 plugin.getUpdatedAt(),
-                versions
+                versions,
+                compatibilityClaims,
+                relations,
+                conflictCandidates
         );
     }
 }

@@ -4,6 +4,8 @@ import com.risk.dshr.entity.CompatibilityRelation;
 import com.risk.dshr.entity.enums.RelationSource;
 import com.risk.dshr.entity.enums.RelationStatus;
 import com.risk.dshr.entity.enums.RelationType;
+import com.risk.dshr.entity.enums.PluginStatus;
+import com.risk.dshr.entity.enums.PluginVersionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -46,6 +48,40 @@ public interface CompatibilityRelationRepository
             @Param("status") RelationStatus status,
             @Param("relationType") RelationType relationType,
             @Param("versionIds") Collection<Long> versionIds
+    );
+
+    /**
+     * 查询与指定插件有关的公开人工关系。
+     *
+     * 关系两端都必须是已发布插件的 ACTIVE 版本。
+     * 只返回 MANUAL + VERIFIED，自动候选不通过本查询返回。
+     */
+    @Query("""
+            SELECT r
+            FROM CompatibilityRelation r
+            JOIN FETCH r.pluginVersionA va
+            JOIN FETCH va.plugin pa
+            JOIN FETCH r.pluginVersionB vb
+            JOIN FETCH vb.plugin pb
+            WHERE r.source = :source
+              AND r.status = :status
+              AND va.status = :versionStatus
+              AND vb.status = :versionStatus
+              AND pa.status = :pluginStatus
+              AND pb.status = :pluginStatus
+              AND (pa.id = :pluginId OR pb.id = :pluginId)
+            ORDER BY r.relationType ASC,
+                     pa.name ASC,
+                     va.version ASC,
+                     pb.name ASC,
+                     vb.version ASC
+            """)
+    List<CompatibilityRelation> findPublicManualRelationsForPlugin(
+            @Param("pluginId") Long pluginId,
+            @Param("source") RelationSource source,
+            @Param("status") RelationStatus status,
+            @Param("versionStatus") PluginVersionStatus versionStatus,
+            @Param("pluginStatus") PluginStatus pluginStatus
     );
 
     long countBySourceAndStatus(

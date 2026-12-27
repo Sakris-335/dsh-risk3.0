@@ -2,6 +2,7 @@ package com.risk.dshr.repository;
 
 import com.risk.dshr.entity.CompatibilityClaim;
 import com.risk.dshr.entity.enums.ClaimReviewStatus;
+import com.risk.dshr.entity.enums.DshVersionStatus;
 import com.risk.dshr.entity.enums.PluginStatus;
 import com.risk.dshr.entity.enums.PluginVersionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -50,6 +51,33 @@ public interface CompatibilityClaimRepository
             @Param("reviewStatus") ClaimReviewStatus reviewStatus,
             @Param("versionStatus") PluginVersionStatus versionStatus,
             @Param("pluginStatus") PluginStatus pluginStatus
+    );
+
+    /**
+     * 查询指定插件的公开兼容性声明。
+     *
+     * 只有审核通过、有效插件版本、已发布插件和 ACTIVE 宿主版本
+     * 才能进入公开详情。
+     */
+    @Query("""
+            SELECT c
+            FROM CompatibilityClaim c
+            JOIN FETCH c.pluginVersion pv
+            JOIN FETCH pv.plugin p
+            JOIN FETCH c.dshVersion dv
+            WHERE p.id = :pluginId
+              AND c.reviewStatus = :reviewStatus
+              AND pv.status = :versionStatus
+              AND p.status = :pluginStatus
+              AND dv.status = :hostStatus
+            ORDER BY dv.version ASC, pv.version ASC
+            """)
+    List<CompatibilityClaim> findPublicVerifiedClaimsByPluginId(
+            @Param("pluginId") Long pluginId,
+            @Param("reviewStatus") ClaimReviewStatus reviewStatus,
+            @Param("versionStatus") PluginVersionStatus versionStatus,
+            @Param("pluginStatus") PluginStatus pluginStatus,
+            @Param("hostStatus") DshVersionStatus hostStatus
     );
 
     @Query("""
