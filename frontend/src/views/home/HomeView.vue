@@ -16,13 +16,15 @@ import { ElMessage } from 'element-plus'
 
 import {
   getAdminStatistics,
-  getPublicDshVersions
+  getPublicDshVersions,
+  getPublicStatistics
 } from '../../api/dashboard'
 
 import { useAuthStore } from '../../stores/auth'
 
 import type {
   AdminStatistics,
+  PublicStatistics,
   DshVersion
 } from '../../types/api'
 
@@ -31,7 +33,7 @@ const authStore = useAuthStore()
 
 const loading = ref(false)
 
-const statistics = ref<AdminStatistics | null>(null)
+const statistics = ref<AdminStatistics | PublicStatistics | null>(null)
 
 const dshVersions = ref<DshVersion[]>([])
 
@@ -39,22 +41,65 @@ const statisticsAvailable = computed(
   () => statistics.value !== null
 )
 
+const statisticsSourceLabel = computed(
+  () => authStore.isAuthenticated
+    ? '管理员统计数据'
+    : '公开统计数据'
+)
+
+const statisticsEmptyDescription = computed(
+  () => authStore.isAuthenticated
+    ? '当前账号没有可读取的管理员统计数据。'
+    : '公开统计数据暂时不可用，请稍后重试。'
+)
+
 const chartElement = ref<HTMLDivElement | null>(null)
 
 let chart: ECharts | null = null
 
 const statisticItems = computed(() => {
-  if (!statistics.value) {
+  const data = statistics.value
+
+  if (!data) {
     return []
   }
 
-  const data = statistics.value
+  // 管理员统计包含完整的七项指标。
+  if ('totalPlugins' in data) {
+    return [
+      {
+        label: '插件总数',
+        value: data.totalPlugins
+      },
+      {
+        label: '已发布插件',
+        value: data.publishedPlugins
+      },
+      {
+        label: '有效插件版本',
+        value: data.activePluginVersions
+      },
+      {
+        label: '待审核任务',
+        value: data.pendingReviewTasks
+      },
+      {
+        label: '已审核兼容声明',
+        value: data.verifiedCompatibilityClaims
+      },
+      {
+        label: '有效人工关系',
+        value: data.effectiveManualRelations
+      },
+      {
+        label: '检测历史',
+        value: data.totalCheckRecords
+      }
+    ]
+  }
 
+  // 未登录用户只展示后端公开接口允许读取的四项指标。
   return [
-    {
-      label: '插件总数',
-      value: data.totalPlugins
-    },
     {
       label: '已发布插件',
       value: data.publishedPlugins
@@ -64,20 +109,12 @@ const statisticItems = computed(() => {
       value: data.activePluginVersions
     },
     {
-      label: '待审核任务',
-      value: data.pendingReviewTasks
-    },
-    {
       label: '已审核兼容声明',
       value: data.verifiedCompatibilityClaims
     },
     {
       label: '有效人工关系',
       value: data.effectiveManualRelations
-    },
-    {
-      label: '检测历史',
-      value: data.totalCheckRecords
     }
   ]
 })
@@ -92,10 +129,21 @@ async function loadHomeData() {
       })
     ]
 
-    // 统计接口属于 ADMIN，不向访客请求。
+    // 根据登录状态选择统计接口：
+    // 访客只请求公开统计接口，不请求管理员统计接口。
     if (authStore.isAuthenticated) {
       tasks.push(
         getAdminStatistics()
+          .then(result => {
+            statistics.value = result
+          })
+          .catch(() => {
+            statistics.value = null
+          })
+      )
+    } else {
+      tasks.push(
+        getPublicStatistics()
           .then(result => {
             statistics.value = result
           })
@@ -122,7 +170,11 @@ async function loadHomeData() {
 }
 
 function renderChart() {
-  if (!chartElement.value || !statistics.value) {
+  if (
+    !chartElement.value ||
+    !statistics.value ||
+    statisticItems.value.length === 0
+  ) {
     chart?.dispose()
     chart = null
     return
@@ -132,7 +184,7 @@ function renderChart() {
     chart = echarts.init(chartElement.value)
   }
 
-  const data = statistics.value
+  const items = statisticItems.value
 
   chart.setOption({
     tooltip: {
@@ -153,15 +205,7 @@ function renderChart() {
 
     yAxis: {
       type: 'category',
-      data: [
-        '插件总数',
-        '已发布插件',
-        '有效版本',
-        '待审核任务',
-        '兼容声明',
-        '人工关系',
-        '检查历史'
-      ]
+      data: items.map(item => item.label)
     },
 
     series: [
@@ -169,15 +213,7 @@ function renderChart() {
         name: '统计数量',
         type: 'bar',
         barWidth: 18,
-        data: [
-          data.totalPlugins,
-          data.publishedPlugins,
-          data.activePluginVersions,
-          data.pendingReviewTasks,
-          data.verifiedCompatibilityClaims,
-          data.effectiveManualRelations,
-          data.totalCheckRecords
-        ],
+        data: items.map(item => item.value),
         itemStyle: {
           borderRadius: [0, 5, 5, 0]
         },
@@ -282,7 +318,7 @@ onBeforeUnmount(() => {
           v-if="statisticsAvailable"
           type="success"
         >
-          服务端数据
+          {{ statisticsSourceLabel }}
         </el-tag>
       </div>
 
@@ -309,14 +345,14 @@ onBeforeUnmount(() => {
 
       <el-empty
         v-else
-        description="当前账号没有可读取的管理员统计数据，或公开统计接口尚未实现。"
+        :description="statisticsEmptyDescription"
       >
         <el-button
           v-if="!authStore.isAuthenticated"
           type="primary"
           @click="go('/login')"
         >
-          登录管理员账号
+          登录
         </el-button>
       </el-empty>
     </section>
