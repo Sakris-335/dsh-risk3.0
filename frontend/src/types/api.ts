@@ -630,3 +630,30 @@ export interface AlgorithmPerformanceStatistics {
   generatedCandidateCount: number
   durationMs: number | null
 }
+
+export type AdminPluginStatus =
+  | 'DRAFT'
+  | 'PENDING'
+  | 'PUBLISHED'
+  | 'REJECTED'
+  | 'DELISTED'
+  | 'INSUFFICIENT'
+
+/**
+ * 管理员插件管理列表项。
+ * 对应后端 AdminPluginResponse。
+ */
+export interface AdminPlugin {
+  id: number
+  name: string
+  authorPrefix?: string | null
+  packageName?: string | null
+  repoUrl: string
+  summary?: string | null
+  publisherId: number | null
+  publisherUsername: string | null
+  publisherDisplayName: string | null
+  status: AdminPluginStatus
+  createdAt: string
+  updatedAt: string
+}

@@ -156,6 +156,15 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'admin/plugins',
+        name: 'AdminPlugins',
+        component: () => import('../views/admin/AdminPluginsView.vue'),
+        meta: {
+          title: '管理员插件管理',
+          requiresAuth: true
+        }
+      },
+      {
         path: 'admin/analysis',
         name: 'AdminAnalysis',
         component: () => import('../views/admin/AdminAnalysisView.vue'),

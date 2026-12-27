@@ -43,6 +43,7 @@ const menus = [
     title: '管理员工作台',
     children: [
       { title: '管理概览', path: '/admin' },
+      { title: '插件管理', path: '/admin/plugins' },
       { title: '全量分析', path: '/admin/analysis' },
       { title: '冲突候选与MUS', path: '/admin/conflicts' },
       { title: '审核中心', path: '/admin/reviews' },
