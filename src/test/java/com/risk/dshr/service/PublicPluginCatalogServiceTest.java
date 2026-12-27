@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -44,11 +45,15 @@ class PublicPluginCatalogServiceTest {
     }
 
     @Test
-    void shouldSearchOnlyPublishedPlugins() {
-        when(pluginRepository.findByStatusAndNameContainingIgnoreCase(
+    void shouldSearchKeywordAcrossPublicFields() {
+        when(pluginRepository.searchPublished(
                 eq(PluginStatus.PUBLISHED),
                 eq("dsh"),
-                any()
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                any(Pageable.class)
         )).thenReturn(
                 new PageImpl<>(
                         List.of(),
@@ -62,11 +67,66 @@ class PublicPluginCatalogServiceTest {
         assertNotNull(result);
         assertTrue(result.content().isEmpty());
 
-        verify(pluginRepository).findByStatusAndNameContainingIgnoreCase(
+        verify(pluginRepository).searchPublished(
                 eq(PluginStatus.PUBLISHED),
                 eq("dsh"),
-                any()
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                any(Pageable.class)
         );
+    }
+
+    @Test
+    void shouldCombineSpecificSearchFilters() {
+        when(pluginRepository.searchPublished(
+                eq(PluginStatus.PUBLISHED),
+                isNull(),
+                eq("risk"),
+                eq("sak"),
+                eq("risk-package"),
+                eq("github.com/example"),
+                any(Pageable.class)
+        )).thenReturn(
+                new PageImpl<>(
+                        List.of(),
+                        PageRequest.of(1, 20),
+                        0
+                )
+        );
+
+        var result = service.search(
+                " ",
+                " risk ",
+                " sak ",
+                " risk-package ",
+                " github.com/example ",
+                1,
+                20
+        );
+
+        assertNotNull(result);
+
+        verify(pluginRepository).searchPublished(
+                eq(PluginStatus.PUBLISHED),
+                isNull(),
+                eq("risk"),
+                eq("sak"),
+                eq("risk-package"),
+                eq("github.com/example"),
+                any(Pageable.class)
+        );
+    }
+
+    @Test
+    void shouldRejectNegativePage() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.search(null, -1, 10)
+        );
+
+        verifyNoInteractions(pluginRepository);
     }
 
     @Test
@@ -93,6 +153,7 @@ class PublicPluginCatalogServiceTest {
 
         verify(pluginVersionRepository, never())
                 .findByPluginIdAndStatus(anyLong(), any());
+
         verifyNoInteractions(dependencyRepository);
     }
 }

@@ -26,19 +26,40 @@ public class PublicPluginController {
     /**
      * 公开插件分页检索。
      *
+     * 原有调用：
      * GET /api/v1/plugins?keyword=xxx&page=0&size=10
+     *
+     * 新增字段：
+     * name、authorPrefix、packageName、repoUrl
+     *
+     * 多个独立字段之间采用 AND 关系。
+     * keyword 内部对名称、作者、包名和仓库地址采用 OR 关系。
+     *
+     * 公开范围固定为 PUBLISHED 插件。
      */
     @GetMapping
     public ResponseEntity<
             ApiResponse<PageResponse<PublicPluginSummaryResponse>>
             > search(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String authorPrefix,
+            @RequestParam(required = false) String packageName,
+            @RequestParam(required = false) String repoUrl,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
         return ResponseEntity.ok(
                 ApiResponse.success(
-                        catalogService.search(keyword, page, size)
+                        catalogService.search(
+                                keyword,
+                                name,
+                                authorPrefix,
+                                packageName,
+                                repoUrl,
+                                page,
+                                size
+                        )
                 )
         );
     }

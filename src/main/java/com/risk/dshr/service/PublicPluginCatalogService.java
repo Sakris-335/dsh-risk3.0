@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -49,13 +48,38 @@ public class PublicPluginCatalogService {
     }
 
     /**
-     * 公开插件分页检索。
+     * 原有公开检索接口。
      *
-     * 只查询 PUBLISHED 插件主体。
-     * 关键词为空时返回全部公开插件。
+     * 保留原有方法签名，兼容已有调用方及测试。
      */
     public PageResponse<PublicPluginSummaryResponse> search(
             String keyword,
+            int page,
+            int size
+    ) {
+        return search(
+                keyword,
+                null,
+                null,
+                null,
+                null,
+                page,
+                size
+        );
+    }
+
+    /**
+     * 公开插件多条件分页检索。
+     *
+     * 公开目录始终限定为 PUBLISHED。
+     * 所有可选筛选条件由服务端规范化后传递给 Repository。
+     */
+    public PageResponse<PublicPluginSummaryResponse> search(
+            String keyword,
+            String name,
+            String authorPrefix,
+            String packageName,
+            String repoUrl,
             int page,
             int size
     ) {
@@ -78,24 +102,15 @@ public class PublicPluginCatalogService {
                 )
         );
 
-        String normalizedKeyword =
-                keyword == null ? "" : keyword.trim();
-
-        Page<Plugin> result;
-
-        if (normalizedKeyword.isEmpty()) {
-            result = pluginRepository.findByStatus(
-                    PluginStatus.PUBLISHED,
-                    pageable
-            );
-        } else {
-            result = pluginRepository
-                    .findByStatusAndNameContainingIgnoreCase(
-                            PluginStatus.PUBLISHED,
-                            normalizedKeyword,
-                            pageable
-                    );
-        }
+        Page<Plugin> result = pluginRepository.searchPublished(
+                PluginStatus.PUBLISHED,
+                normalize(keyword),
+                normalize(name),
+                normalize(authorPrefix),
+                normalize(packageName),
+                normalize(repoUrl),
+                pageable
+        );
 
         return PageResponse.from(
                 result,
@@ -184,6 +199,15 @@ public class PublicPluginCatalogService {
                 .stream()
                 .map(PublicPluginDependencyResponse::from)
                 .toList();
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        String normalized = value.trim();
+        return normalized.isEmpty() ? null : normalized;
     }
 
     private Plugin findPublishedPlugin(Long pluginId) {
