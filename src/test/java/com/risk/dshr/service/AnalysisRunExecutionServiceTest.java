@@ -38,6 +38,9 @@ class AnalysisRunExecutionServiceTest {
     private ConstraintConflictMemberRepository conflictMemberRepository;
 
     @Mock
+    private ReviewTaskRepository reviewTaskRepository;
+
+    @Mock
     private PluginVersionRepository pluginVersionRepository;
 
     @Mock
@@ -69,6 +72,7 @@ class AnalysisRunExecutionServiceTest {
                 analysisRunRepository,
                 conflictRepository,
                 conflictMemberRepository,
+                reviewTaskRepository,
                 pluginVersionRepository,
                 dependencyRepository,
                 importBatchRepository,
@@ -79,7 +83,7 @@ class AnalysisRunExecutionServiceTest {
                 "test-dataset",
                 "1.0.0",
                 "M4-1.0.0",
-                null,
+                mock(SysUser.class),
                 null
         );
 
@@ -214,6 +218,15 @@ class AnalysisRunExecutionServiceTest {
         }
 
         assertEquals(2, memberCount);
+
+        verify(reviewTaskRepository).saveAndFlush(
+                argThat(task ->
+                        task.getTargetType()
+                                == ReviewTargetType.CONSTRAINT_CONFLICT
+                                && task.getStatus()
+                                == ReviewTaskStatus.PENDING
+                )
+        );
     }
 
     @Test

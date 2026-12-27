@@ -24,6 +24,7 @@ public class ReviewTaskService {
     private final PluginRepository pluginRepository;
     private final CompatibilityClaimRepository claimRepository;
     private final CompatibilityRelationRepository relationRepository;
+    private final ConstraintConflictRepository conflictRepository;
     private final SysUserRepository sysUserRepository;
     private final CompatibilityClaimService claimService;
     private final CompatibilityRelationService relationService;
@@ -34,6 +35,7 @@ public class ReviewTaskService {
             PluginRepository pluginRepository,
             CompatibilityClaimRepository claimRepository,
             CompatibilityRelationRepository relationRepository,
+            ConstraintConflictRepository conflictRepository,
             SysUserRepository sysUserRepository,
             CompatibilityClaimService claimService,
             CompatibilityRelationService relationService,
@@ -43,6 +45,7 @@ public class ReviewTaskService {
         this.pluginRepository = pluginRepository;
         this.claimRepository = claimRepository;
         this.relationRepository = relationRepository;
+        this.conflictRepository = conflictRepository;
         this.sysUserRepository = sysUserRepository;
         this.claimService = claimService;
         this.relationService = relationService;
@@ -214,6 +217,11 @@ public class ReviewTaskService {
                     RelationStatus.VERIFIED
             );
 
+            case CONSTRAINT_CONFLICT -> approveConflict(
+                    task.getTargetId(),
+                    reviewer
+            );
+
             default -> throw new IllegalArgumentException(
                     "当前审核任务类型暂不支持审批"
             );
@@ -264,6 +272,11 @@ public class ReviewTaskService {
                     currentUser.userId(),
                     task.getTargetId(),
                     RelationStatus.REJECTED
+            );
+
+            case CONSTRAINT_CONFLICT -> rejectConflict(
+                    task.getTargetId(),
+                    reviewer
             );
 
             default -> throw new IllegalArgumentException(
@@ -461,6 +474,36 @@ public class ReviewTaskService {
 
         plugin.setStatus(PluginStatus.REJECTED);
         pluginRepository.save(plugin);
+    }
+
+    private void approveConflict(
+            Long conflictId,
+            SysUser reviewer
+    ) {
+        ConstraintConflict conflict = conflictRepository
+                .findById(conflictId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("冲突候选不存在")
+                );
+
+        conflict.verify(reviewer);
+
+        conflictRepository.save(conflict);
+    }
+
+    private void rejectConflict(
+            Long conflictId,
+            SysUser reviewer
+    ) {
+        ConstraintConflict conflict = conflictRepository
+                .findById(conflictId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("冲突候选不存在")
+                );
+
+        conflict.reject(reviewer);
+
+        conflictRepository.save(conflict);
     }
 
     private ReviewTask findTask(Long taskId) {

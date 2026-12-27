@@ -42,6 +42,7 @@ public class AnalysisRunExecutionService {
     private final AnalysisRunRepository analysisRunRepository;
     private final ConstraintConflictRepository conflictRepository;
     private final ConstraintConflictMemberRepository conflictMemberRepository;
+    private final ReviewTaskRepository reviewTaskRepository;
 
     private final PluginVersionRepository pluginVersionRepository;
     private final PluginDependencyRepository dependencyRepository;
@@ -54,6 +55,7 @@ public class AnalysisRunExecutionService {
             AnalysisRunRepository analysisRunRepository,
             ConstraintConflictRepository conflictRepository,
             ConstraintConflictMemberRepository conflictMemberRepository,
+            ReviewTaskRepository reviewTaskRepository,
             PluginVersionRepository pluginVersionRepository,
             PluginDependencyRepository dependencyRepository,
             ImportBatchRepository importBatchRepository,
@@ -62,6 +64,7 @@ public class AnalysisRunExecutionService {
         this.analysisRunRepository = analysisRunRepository;
         this.conflictRepository = conflictRepository;
         this.conflictMemberRepository = conflictMemberRepository;
+        this.reviewTaskRepository = reviewTaskRepository;
         this.pluginVersionRepository = pluginVersionRepository;
         this.dependencyRepository = dependencyRepository;
         this.importBatchRepository = importBatchRepository;
@@ -547,13 +550,21 @@ public class AnalysisRunExecutionService {
         if (preparedConflicts.isEmpty()) {
             return;
         }
-
+    
         transactionTemplate.executeWithoutResult(status -> {
             AnalysisRun run = analysisRunRepository.findById(analysisRunId)
                     .orElseThrow(() ->
                             new IllegalArgumentException("分析任务不存在")
                     );
-
+    
+            SysUser submitter = run.getCreatedBy();
+    
+            if (submitter == null) {
+                throw new IllegalStateException(
+                        "分析任务缺少创建管理员，无法创建候选审核任务"
+                );
+            }
+    
             for (PreparedConflict prepared : preparedConflicts) {
                 ConstraintConflict conflict =
                         new ConstraintConflict(
@@ -564,17 +575,17 @@ public class AnalysisRunExecutionService {
                                 prepared.members().size(),
                                 prepared.evidenceSnapshot()
                         );
-
+    
                 ConstraintConflict savedConflict =
                         conflictRepository.saveAndFlush(conflict);
-
+    
                 List<ConstraintConflictMember> members =
                         new ArrayList<>();
-
+    
                 for (PluginDependency dependency : prepared.members()) {
                     PluginVersion pluginVersion =
                             dependency.getPluginVersion();
-
+    
                     members.add(
                             new ConstraintConflictMember(
                                     savedConflict,
@@ -587,8 +598,27 @@ public class AnalysisRunExecutionService {
                             )
                     );
                 }
-
+    
                 conflictMemberRepository.saveAll(members);
+    
+                /*
+                 * 自动候选审核任务。
+                 *
+                 * submitter 使用启动本次分析任务的管理员。
+                 * CONSTRAINT_CONFLICT 不是发布者提交的审核目标，
+                 * 而是系统分析后自动产生的管理员审核任务。
+                 *
+                 * 候选、MUS 成员、审核任务在同一个事务中提交。
+                 */
+                ReviewTask reviewTask = new ReviewTask();
+                reviewTask.setTargetType(
+                        ReviewTargetType.CONSTRAINT_CONFLICT
+                );
+                reviewTask.setTargetId(savedConflict.getId());
+                reviewTask.setSubmitter(submitter);
+                reviewTask.setStatus(ReviewTaskStatus.PENDING);
+    
+                reviewTaskRepository.saveAndFlush(reviewTask);
             }
         });
     }

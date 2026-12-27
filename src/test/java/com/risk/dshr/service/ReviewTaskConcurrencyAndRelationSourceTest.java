@@ -34,6 +34,9 @@ class ReviewTaskConcurrencyAndRelationSourceTest {
     private CompatibilityRelationRepository relationRepository;
 
     @Mock
+    private ConstraintConflictRepository conflictRepository;
+
+    @Mock
     private SysUserRepository sysUserRepository;
 
     @Mock
@@ -90,6 +93,7 @@ class ReviewTaskConcurrencyAndRelationSourceTest {
                 pluginRepository,
                 claimRepository,
                 relationRepository,
+                conflictRepository,
                 sysUserRepository,
                 claimService,
                 relationService,

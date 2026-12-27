@@ -24,6 +24,18 @@ public interface ConstraintConflictRepository
             Long analysisRunId
     );
 
+    Page<ConstraintConflict> findByAnalysisRun_IdOrderByCreatedAtDesc(
+            Long analysisRunId,
+            Pageable pageable
+    );
+
+    Page<ConstraintConflict>
+    findByAnalysisRun_IdAndStatusOrderByCreatedAtDesc(
+            Long analysisRunId,
+            ConstraintConflictStatus status,
+            Pageable pageable
+    );
+
     long countByAnalysisRun_Id(Long analysisRunId);
 
     long countByStatus(ConstraintConflictStatus status);

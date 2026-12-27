@@ -35,6 +35,9 @@ class ReviewTaskServiceTest {
     private CompatibilityRelationRepository relationRepository;
 
     @Mock
+    private ConstraintConflictRepository conflictRepository;
+
+    @Mock
     private SysUserRepository sysUserRepository;
 
     @Mock
@@ -67,6 +70,7 @@ class ReviewTaskServiceTest {
                 pluginRepository,
                 claimRepository,
                 relationRepository,
+                conflictRepository,
                 sysUserRepository,
                 claimService,
                 relationService,
