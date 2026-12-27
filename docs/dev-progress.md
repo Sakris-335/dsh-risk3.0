@@ -30,11 +30,12 @@
 - 第十八批 18.2-B1：ImportBatchRepository/ImportBatchDetailRepository；ClaimSourceType.IMPORT；AdminBootstrapRunner 创建禁用 PUBLISHER 系统账号 `system-metadata-import`（随机 BCrypt 密码，不覆盖既有账号）；AdminUserService 保留名保护；定向测试 AdminBootstrapRunnerTest 6 + AdminUserServiceTest 11 = 17 项通过（新增 6 项；未跑本轮全量，预计 529）；提交 `ee93e81` 并推送。
 - 第十八批 18.2-B2：ImportBatch 增加 file_sha256 唯一约束；MetadataImportRequest；MetadataImportPersistenceService、MetadataImportGroupWriter、MetadataImportService（解析结果→批次/明细/错误、插件组独立事务、插件/版本/依赖/声明/审核任务写入）；V15 手工迁移脚本；本批无新增测试，test-compile 通过；提交 `e680412`。
 - 第十八批 18.2-B3：MetadataImportMultipartConfig、MetadataImportController（POST /api/v1/admin/metadata-imports，空文件/文件名/大小/UTF-8/扩展名与内容识别、ADMIN 权限由安全配置保证）；本批无新增测试。机械修复：Boot 4.2.1 中 MultipartConfigFactory 移到 org.springframework.boot.servlet；Controller 错误响应改用 new ApiResponse<>(code,message,null) 以匹配泛型（ApiResponse.error 返回 Void）。全量回归 **529 项通过**；提交 `27a2f6c` 并推送。
-- 最近一次全量：529 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（B1-B3 后的里程碑回归）。
+- 第十八批 18.2-B4：MySqlMetadataImportIntegrationTest 4 项（批次/明细/审核任务、SHA 重复拒绝、组级回滚、部分成功）；修复 ImportBatch 索引列 created_at→started_at；ImportBatchDetail 统一 plugin_key 前缀+SHA-256 规范化；新增 V16 来源枚举迁移脚本（compatibility_claim.source_type、plugin_dependency.source_type 加 IMPORT），已在本机 MySQL 执行；修复测试中的 LazyInitialization（改用系统用户 ID 验证）和回滚场景测试数据唯一性。全量回归 **533 项通过**；提交 `fc2a444`。
+- 最近一次全量：533 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（18.2-B4 里程碑回归）。
 
 ### 待办/风险
-- 18.2-B4 关键 MySQL 导入验证/里程碑回归/文档；另考虑导入批次查询、明细分页、错误明细下载接口。真实 3935 数据文件仍待用户提供。
-- 旧 ChatGPT 对话（https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 ）在 B4 请求后响应停滞；2026-12-27 已新开「MySQL集成测试」对话 https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 接手，已发送最新 commit `c0abcf4`、529 项基线、B3 结果与测试策略。
-- 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效；可选 AI、Vue 前端与 E2E 待开发。
-- 管理员密码初始化/重置、audit_log、统计、导入、AI 抽取、Vue 前端与 E2E。
-- 正式数据库迁移脚本。
+- 可按需要继续开发导入批次查询、明细分页、错误明细下载接口。
+- 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
+- 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
+- 可选 AI 抽取、Vue 前端、E2E 演示待开发；其他正式数据库迁移仍不完整。
+- 新 ChatGPT 对话「MySQL集成测试」https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 已接手；旧对话在 B4 请求后响应停滞并归档。
