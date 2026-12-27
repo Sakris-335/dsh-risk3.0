@@ -1,6 +1,6 @@
 # DSH 插件安装组合风险检测系统 — 开发交接
 
-更新时间：2026-12-27 16:40（Asia/Shanghai）
+更新时间：2026-12-27 16:55（Asia/Shanghai）
 
 ## 仓库与协作方式
 
@@ -13,9 +13,10 @@
 
 ## 当前状态
 
-- 最新全量回归：**533 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**（18.2-B4 新增 4 项 MySQL 导入测试）。
+- 上次全量回归：**533 项全部通过**（18.2-B4）；19.1-B 定向 `AnalysisRunExecutionServiceTest` 4 项 + `MySqlMetadataImportIntegrationTest` 4 项通过，新增 4 项后预计全量 537（尚未执行全量）。
 - 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 最近提交（均已推送）：
+  - `6405450`：M4 19.1-B（AnalysisRunExecutionService 全量分析执行、AnalysisRun.unknownDependencyCount/V18、PluginVersionRepository.findActiveVersionsForImportBatch、PluginDependencyRepository 分析查询、ExecutionServiceTest 4 项）
   - `46d5579`：M4 19.1-A（AnalysisRun/ConstraintConflict/ConstraintConflictMember 实体及 Repository、枚举、DTO、V17 迁移脚本；ImportBatchDetail 增加 plugin_id 关联；元数据导入写入时关联成功插件；test-compile 与既有 MySqlMetadataImportIntegrationTest 4 项通过）
   - `fc2a444`：元数据导入 18.2-B4（MySqlMetadataImportIntegrationTest 4 项；ImportBatch 索引修复；ImportBatchDetail plugin_key 规范化；V16 来源枚举迁移脚本；全量 533 通过）
   - `3a54cf1`：记录新 ChatGPT 对话 URL 的 docs 更新
@@ -63,6 +64,7 @@
 - 元数据导入 18.2-B3：MetadataImportMultipartConfig（单文件 10MB，可由 dsh.metadata-import.max-file-size 配置）；MetadataImportController，POST /api/v1/admin/metadata-imports（multipart file），空文件/文件名/大小/UTF-8/扩展名与内容识别校验，返回 MetadataImportBatchResponse；本批无新增测试。
 - 元数据导入 18.2-B4：MySqlMetadataImportIntegrationTest 4 项（批次/明细/任务、SHA 重复拒绝、组级回滚、部分成功）；修正 ImportBatch 的 created_at 索引为 started_at；ImportBatchDetail 统一 plugin_key 前缀+SHA-256 规范化；V16 手工迁移脚本将 compatibility_claim.source_type 与 plugin_dependency.source_type 的 ENUM 加入 IMPORT；已在本机 MySQL 应用 V16。全量 533 通过。
 - M4 19.1-A：新增 AnalysisRunStatus、ConstraintConflictStatus、ConstraintConflictType、ConstraintConflictExtractionType 枚举；AnalysisRun、ConstraintConflict、ConstraintConflictMember 实体及 Repository；AnalysisRunCreateRequest/Response、ConstraintConflictResponse/MemberResponse DTO；V17__analysis_run_and_conflict.sql；ImportBatchDetail 增加可空 plugin_id 并关联成功导入的 Plugin；MetadataImportGroupWriter 写入该关联；本地库相关表已由测试 ddl-auto=update 创建，V17 脚本已落盘供手工迁移。本批无新增测试，test-compile 和既有 4 项导入测试通过。
+- M4 19.1-B：AnalysisRunExecutionService（正式准入/指定批次数据范围、PluginConstraintIndex 倒排索引、仅共同依赖模块求解、空交集提取代表性 MUS、冲突候选/成员/证据持久化、解析失败和重新解析失败作为未知计数、PENDING→RUNNING→COMPLETED/PARTIAL/FAILED 与耗时）；AnalysisRun 新增 unknownDependencyCount 及 V18 脚本；PluginVersionRepository 新增 findActiveVersionsForImportBatch；PluginDependencyRepository 新增分析查询；AnalysisRunExecutionServiceTest 4 项通过，既有 MySqlMetadataImportIntegrationTest 4 项通过。本地库 unknown_dependency_count 已由测试 ddl-auto=update 创建，V18 未重复执行。
 
 ## 当前审核模型约定
 
@@ -80,15 +82,16 @@
 2. JWT 尚未带密码/会话版本号；管理员重置密码后旧 JWT 不会立即失效（需后续单独实现会话失效机制）。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
 4. 待开发：可选 AI 抽取、Vue 3 前端、E2E 演示；审计已覆盖审核提交/审批/驳回/撤销关系、账号管理，其他业务操作审计可后续接入。
-5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析任务与候选冲突（A 数据模型已完成；B 全量分析与 MUS 执行服务；C 管理员 API 与候选审核、ReviewTaskService 支持 CONSTRAINT_CONFLICT）；19.2 管理员宿主版本管理与公开列表；19.3 宿主新版本重新确认请求及发布者响应；19.4 JWT 会话版本机制；20.0 Vue 3 前端；20.1 前后端联调与 E2E。导入批次查询/错误下载列为运维便利功能，排在 M4 之后。
+5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析任务与候选冲突（A 数据模型、B 执行服务已完成；C 管理员 API 与候选审核、ReviewTaskService 支持 CONSTRAINT_CONFLICT）；19.2 管理员宿主版本管理与公开列表；19.3 宿主新版本重新确认请求及发布者响应；19.4 JWT 会话版本机制；20.0 Vue 3 前端；20.1 前后端联调与 E2E。导入批次查询/错误下载列为运维便利功能，排在 M4 之后。
 5. 数据库迁移：已建立 audit_log 与 review_task 的新增字段/索引手工迁移脚本；其他表/历史库仍需完整正式迁移方案，当前多数测试依赖 ddl-auto=update。
 
-## 最近测试数量（533）
+## 最近测试数量（上次全量 533；19.1-B 后预计 537）
 
 - 真实 MySQL：MySqlPersistence 3、MySqlCheckRecord 3、MySqlCombination 2、MySqlRealDataScenario 4、MySqlCheckRecordQuery 6、MySqlPublisher 8、MySqlReviewTask 8、MySqlAuditLog 3、MySqlReviewTaskConcurrency 2、MySqlDetectionAdmission 7、MySqlAdminStatistics 1、MySqlAdminUserManagement 1、MySqlMetadataImportIntegrationTest 4 = 52
 - Controller/Security MockMvc：AuthController 3、CombinationCheck 9、CombinationCheckSecurity 4、CheckRecord 7、Publisher 8、Review 12、AuditLog 4、AdminStatistics 3、AdminUser 6 = 56
 - 导入解析/校验/分组：CsvMetadataParserTest 7、JsonMetadataParserTest 6、MetadataValidatorTest 7、MetadataGroupParsingServiceTest 8、MetadataGroupErrorTest 2 = 30
-- 18.2-B1 新增：AdminBootstrapRunnerTest +3、AdminUserServiceTest +3 = 6（配置/服务类其余测试详见源码）。
+- 18.2-B1 新增：AdminBootstrapRunnerTest +3、AdminUserServiceTest +3 = 6。
+- 19.1-B 新增：AnalysisRunExecutionServiceTest 4（尚未并入全量回归；预计总数 537）。
 - 其余算法/服务单元测试详见源码 `src/test/java`。
 
 ## 首次管理员初始化（不要把真实密码写入仓库或文档）
@@ -103,7 +106,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「MySQL集成测试」**：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （2026-12-27 新开；已完成 B4（全量 533）与 M4 19.1-A；等待 19.1-B 执行服务）
+- **当前对话「MySQL集成测试」**：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （2026-12-27 新开；已完成 B4（全量 533）、M4 19.1-A 与 19.1-B；等待 19.1-C 管理员 API/候选审核）
 - 旧对话「开发操作审计功能」：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （历史归档；18.1/18.2-A/B1/B2/B3 记录在此，因响应停滞已切换新对话）
 - 上一对话（上下文已满）：「继续开发安排 (1)」https://chatgpt.com/c/6b2fa4c1-2588-83e8-b5bb-5e09cf9ccaf8
 - 更早对话（已满）：「继续开发安排」https://chatgpt.com/c/6b2f8db0-8874-83e8-a25d-2444d5ee8786
