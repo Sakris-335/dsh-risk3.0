@@ -35,9 +35,10 @@
 - M4 19.1-A：AnalysisRun/ConstraintConflict/ConstraintConflictMember 实体及 Repository、4 个枚举、4 个 DTO、V17 迁移脚本；ImportBatchDetail.plugin_id 关联及 MetadataImportGroupWriter 写入；test-compile 通过，既有 MySqlMetadataImportIntegrationTest 4 项通过；无新增测试；提交 `46d5579`。本地库表已由测试 ddl-auto=update 创建，V17 未重复执行。
 - M4 19.1-B：AnalysisRunExecutionService（正式准入/指定批次、倒排索引、共同依赖模块求解、代表性 MUS、候选与证据持久化、未知声明统计、任务状态与耗时）；AnalysisRun.unknownDependencyCount/V18；PluginVersionRepository.findActiveVersionsForImportBatch；PluginDependencyRepository 分析查询；AnalysisRunExecutionServiceTest 5 项通过（`6405450` 4 项，`b2fd4c8` 补指定导入批次第 5 项），既有 MySqlMetadataImportIntegrationTest 4 项通过；机械修复：删除 ImportBatchDetailRepository 依赖、RunScope.datasetVersion，测试改为 lenient 以适配按场景使用的共享 stub；本地库 unknown_dependency_count 已由测试 ddl-auto=update 创建，V18 未重复执行。
 - M4 19.1-C：AnalysisRunAdminController（启动/查询分析任务、候选分页/详情）、AnalysisRunAdminService、异步执行配置/执行器、ConstraintConflictRepository/MemberRepository 查询；候选持久化同事务创建 CONSTRAINT_CONFLICT PENDING ReviewTask；ReviewTaskService 审核候选并更新 VERIFIED/REJECTED + 审计；ConstraintConflictReviewTest 4 项；机械修复：ReviewTaskService 两个既有测试补充 ConflictRepository mock（构造器签名）、新测试使用 lenient setup stub 并补 submitter stub。全量回归 **542 项通过**；提交 `06f9699`。M4 19.1 完成。
+- 19.2 宿主版本管理：DshVersionRepository 查询、4 个 DTO、DshVersionService（新增/编辑/状态、唯一版本、审计）、DshVersionController（公开 GET /api/v1/dsh-versions、管理 /api/v1/admin/dsh-versions）、SecurityConfig 公开 GET、CompatibilityClaimService 拒绝 ARCHIVED 宿主版本新声明；DshVersionServiceTest 5、CompatibilityClaimServiceTest +1；定向 19 项与上下文/安全 5 项通过；未跑全量，预计 548；提交 `27ec2e7`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：M4 19.1 已完成；接着按顺序进行 19.2 管理员宿主版本管理与公开列表、19.3 宿主新版本重新确认请求及发布者响应、19.4 JWT 会话版本机制、20.0 Vue 3 前端、20.1 前后端联调与 E2E。
+- 下一阶段（2026-12-27）：19.1 与 19.2 已完成；接着按顺序进行 19.3 宿主新版本重新确认请求及发布者响应、19.4 JWT 会话版本机制、20.0 Vue 3 前端、20.1 前后端联调与 E2E。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
