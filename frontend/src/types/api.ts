@@ -333,3 +333,126 @@ export interface AdminUser {
   createdAt: string
   updatedAt: string
 }
+
+export type MetadataImportBatchStatus =
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED'
+
+export type ImportDetailStatus =
+  | 'IMPORTED'
+  | 'SKIPPED'
+  | 'FAILED'
+
+export interface MetadataImportBatch {
+  batchId: number
+  fileName: string
+  fileFormat: 'CSV' | 'JSON'
+  datasetVersion: string | null
+  status: MetadataImportBatchStatus
+  totalPlugins: number
+  successCount: number
+  skippedCount: number
+  failedCount: number
+  startedAt: string
+  finishedAt: string | null
+}
+
+export type AnalysisRunStatus =
+  | 'PENDING'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED'
+
+export interface AnalysisRun {
+  id: number
+  datasetVersion: string
+  importBatchId: number | null
+  parserVersion: string
+  algorithmVersion: string
+  status: AnalysisRunStatus
+  pluginCount: number
+  dependencyCount: number
+  unknownDependencyCount: number
+  groupCount: number
+  candidateCount: number
+  durationMs: number | null
+  errorSummary: string | null
+  createdById: number | null
+  createdAt: string
+}
+
+export interface AnalysisRunCreateRequest {
+  importBatchId?: number
+}
+
+export type ConstraintConflictStatus =
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'REVOKED'
+
+export interface ConstraintConflictSummary {
+  id: number
+  analysisRunId: number
+  dependencyName: string
+  conflictType: 'EMPTY_INTERSECTION' | string
+  status: ConstraintConflictStatus
+  extractionType: 'REPRESENTATIVE_MUS' | string
+  memberCount: number
+  createdAt: string
+}
+
+export interface ConstraintConflictMember {
+  id: number
+  pluginVersionId: number
+  pluginName: string
+  pluginVersion: string
+  dependencyId: number
+  dependencyName: string
+  rawConstraintSnapshot: string
+  normalizedSnapshot: string | null
+}
+
+export interface ConstraintConflict {
+  id: number
+  analysisRunId: number
+  dependencyName: string
+  conflictType: string
+  status: ConstraintConflictStatus
+  extractionType: string
+  memberCount: number
+  evidenceSnapshot: string | null
+  reviewedById: number | null
+  reviewedAt: string | null
+  createdAt: string
+  members: ConstraintConflictMember[]
+}
+
+export type ReviewTargetType =
+  | 'PLUGIN'
+  | 'CLAIM'
+  | 'MANUAL_RELATION'
+  | 'CONSTRAINT_CONFLICT'
+
+export type ReviewTaskStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'INSUFFICIENT'
+
+export interface ReviewTask {
+  id: number
+  targetType: ReviewTargetType
+  targetId: number
+  submitterId: number
+  submitterUsername: string
+  status: ReviewTaskStatus
+  comment: string | null
+  reviewerId: number | null
+  reviewerUsername: string | null
+  reviewedAt: string | null
+  createdAt: string
+}

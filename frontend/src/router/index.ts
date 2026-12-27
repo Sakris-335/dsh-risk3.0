@@ -140,7 +140,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin/analysis',
         name: 'AdminAnalysis',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminAnalysisView.vue'),
         meta: {
           title: '全量分析任务',
           requiresAuth: true
@@ -149,7 +149,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin/conflicts',
         name: 'AdminConflicts',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminConflictsView.vue'),
         meta: {
           title: '冲突候选与MUS证据',
           requiresAuth: true
@@ -167,7 +167,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin/import',
         name: 'AdminImport',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminImportView.vue'),
         meta: {
           title: '元数据导入',
           requiresAuth: true
