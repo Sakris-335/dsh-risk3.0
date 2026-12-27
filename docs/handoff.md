@@ -1,6 +1,6 @@
 # DSH 插件安装组合风险检测系统 — 开发交接
 
-更新时间：2026-12-26 22:20（Asia/Shanghai）
+更新时间：2026-12-27 16:20（Asia/Shanghai）
 
 ## 仓库与协作方式
 
@@ -97,6 +97,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「开发操作审计功能」**：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （已通过 GitHub 连接读取 handoff/spec；audit_log 454、并发/来源校验 460、准入过滤 468、统计 API 475、管理员账号 493、元数据解析 18.1 513、18.2-A 523、全量 529 项通过；18.2-B1/B2/B3 已完成，等待 18.2-B4）
+- **当前对话「MySQL集成测试」**：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （2026-12-27 新开，接手 18.2-B4；已发送 GitHub main commit `c0abcf4`、529 项基线、B3 结果与新测试策略）
+- 旧对话「开发操作审计功能」：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （历史归档；18.1/18.2-A/B1/B2/B3 记录在此，因响应停滞已切换新对话）
 - 上一对话（上下文已满）：「继续开发安排 (1)」https://chatgpt.com/c/6b2fa4c1-2588-83e8-b5bb-5e09cf9ccaf8
 - 更早对话（已满）：「继续开发安排」https://chatgpt.com/c/6b2f8db0-8874-83e8-a25d-2444d5ee8786
