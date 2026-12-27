@@ -27,21 +27,18 @@ public class DshVersionService {
 
     private final DshVersionRepository dshVersionRepository;
     private final AuditLogService auditLogService;
+    private final HostVersionConfirmationService confirmationService;
 
     public DshVersionService(
             DshVersionRepository dshVersionRepository,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            HostVersionConfirmationService confirmationService
     ) {
         this.dshVersionRepository = dshVersionRepository;
         this.auditLogService = auditLogService;
+        this.confirmationService = confirmationService;
     }
 
-    /**
-     * 公开查询。
-     *
-     * 只返回 ACTIVE 版本，不暴露归档记录。
-     * 此方法不要求登录。
-     */
     public List<DshVersionResponse> findPublicActiveVersions() {
         return dshVersionRepository
                 .findByStatusOrderByReleaseDateDescVersionDesc(
@@ -52,9 +49,6 @@ public class DshVersionService {
                 .toList();
     }
 
-    /**
-     * 管理员查询全部宿主版本。
-     */
     public List<DshVersionResponse> findAll(
             CurrentUser currentUser
     ) {
@@ -68,9 +62,7 @@ public class DshVersionService {
     }
 
     /**
-     * 管理员新增宿主版本。
-     *
-     * 新版本默认 ACTIVE。
+     * 新增宿主版本与确认请求生成处于同一个事务。
      */
     @Transactional
     public DshVersionResponse create(
@@ -85,6 +77,12 @@ public class DshVersionService {
             );
         }
 
+        if (request.channel() == null) {
+            throw new IllegalArgumentException(
+                    "发布渠道不能为空"
+            );
+        }
+
         String version = normalizeVersion(request.version());
 
         if (dshVersionRepository.existsByVersion(version)) {
@@ -93,7 +91,9 @@ public class DshVersionService {
             );
         }
 
-        String sourceUrl = normalizeSourceUrl(request.sourceUrl());
+        String sourceUrl = normalizeSourceUrl(
+                request.sourceUrl()
+        );
 
         DshVersion entity = new DshVersion(
                 version,
@@ -105,6 +105,15 @@ public class DshVersionService {
 
         DshVersion saved =
                 dshVersionRepository.saveAndFlush(entity);
+
+        /*
+         * 关键联动：
+         * 对全部已发布插件的 ACTIVE 版本生成幂等确认请求。
+         *
+         * confirmationService 使用 MANDATORY，
+         * 必须加入当前 create() 事务。
+         */
+        confirmationService.generateForNewVersion(saved);
 
         auditLogService.record(
                 currentUser,
@@ -118,11 +127,6 @@ public class DshVersionService {
         return DshVersionResponse.from(saved);
     }
 
-    /**
-     * 管理员修改宿主版本元数据。
-     *
-     * version 是稳定标识，不允许在此接口修改。
-     */
     @Transactional
     public DshVersionResponse update(
             CurrentUser currentUser,
@@ -135,6 +139,12 @@ public class DshVersionService {
         if (request == null) {
             throw new IllegalArgumentException(
                     "宿主版本更新请求不能为空"
+            );
+        }
+
+        if (request.channel() == null) {
+            throw new IllegalArgumentException(
+                    "发布渠道不能为空"
             );
         }
 
@@ -160,11 +170,6 @@ public class DshVersionService {
         return DshVersionResponse.from(saved);
     }
 
-    /**
-     * 管理员归档或恢复宿主版本。
-     *
-     * 不物理删除记录。
-     */
     @Transactional
     public DshVersionResponse changeStatus(
             CurrentUser currentUser,
@@ -234,12 +239,6 @@ public class DshVersionService {
         return normalized;
     }
 
-    /**
-     * 来源地址只允许绝对 HTTP/HTTPS URL。
-     *
-     * 不接受 javascript:、file: 等非网页协议，
-     * 避免管理端录入危险链接后被前端误用。
-     */
     private String normalizeSourceUrl(String value) {
         if (value == null || value.isBlank()) {
             return null;

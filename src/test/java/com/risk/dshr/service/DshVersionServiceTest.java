@@ -36,6 +36,9 @@ class DshVersionServiceTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private HostVersionConfirmationService confirmationService;
+
     @InjectMocks
     private DshVersionService dshVersionService;
 
@@ -123,6 +126,9 @@ class DshVersionServiceTest {
                 DshVersionStatus.ACTIVE,
                 captor.getValue().getStatus()
         );
+
+        verify(confirmationService)
+                .generateForNewVersion(any(DshVersion.class));
 
         verify(auditLogService).record(
                 admin,
