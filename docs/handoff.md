@@ -1,6 +1,6 @@
 # DSH 插件安装组合风险检测系统 — 开发交接
 
-更新时间：2026-12-27 19:55（Asia/Shanghai）
+更新时间：2026-12-27 20:00（Asia/Shanghai）
 
 ## 仓库与协作方式
 
@@ -17,7 +17,9 @@
 - 20.0-I 定向：AuditLogServiceTest 4 + AuditLogControllerIntegrationTest 4 + MySqlAuditLogIntegrationTest 3 = 11 项通过。
 - 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 20.1-A 联调冒烟（2026-12-27）：隔离库 `dsh_risk3_e2e`，真实 HTTP 冒烟 **32 项全部 PASS**（公开接口 200、匿名 401、管理员/发布者登录、403 隔离、导入批次 1、插件/版本/依赖/声明流程、分析任务 1 COMPLETED、冲突候选 1 VERIFIED、审计筛选、密码重置后旧 JWT 401、篡改 JWT 401、新密码登录 200）。
+- 20.1-B 认证/权限边界（2026-12-27）：新增 `scripts/e2e/Invoke-AuthBoundary.ps1`，真实 HTTP **23 项 PASS（无 ACTIVE 宿主时自动创建）**；也验证了宿主已存在时 22 项 PASS 的复用分支。覆盖公开接口匿名访问、管理员/发布者双向 403、缺失/错误/篡改 JWT 401、密码重置后旧 JWT 401、禁用后旧 JWT 401、禁用账号无法重新登录 401。无产品代码改动、无新增测试。
 - 最近提交（均已推送）：
+  - `7026c2e`：20.1-B 认证与权限边界 E2E 脚本（`Invoke-AuthBoundary.ps1`、README 更新；Windows PowerShell 5.1/curl 兼容；自动种子 ACTIVE 宿主版本）
   - `3324dd7`：20.1-A 本地 E2E 脚本（`scripts/e2e/Create-E2EDatabase.sql`、`Start-LocalE2E.ps1`、`Invoke-ApiSmoke.ps1`、README 与本地日志/凭据忽略项；Windows PowerShell 5.1 + curl.exe 兼容；无需/不得提交真实口令）
   - `d36bfd6`：20.0-I docs 提交
   - `8793876`：20.0-I 审核中心与操作审计（后端审计查询新增 targetType 筛选并同步既有测试；前端 AdminReviewView/AdminAuditView、admin-review-audit API、AuditLog 类型、router 接入；全量 561 项通过；npm type-check/build 通过）
@@ -98,6 +100,7 @@
 - 20.0-H 元数据导入/全量分析/冲突候选：前端新增 admin-pipeline API（导入、分析任务、候选分页/详情、审核任务查询）、AdminImportView（CSV/JSON 上传与结果）、AdminAnalysisView（正式数据/指定批次分析、分页/详情/刷新）、AdminConflictsView（候选筛选、MUS 成员与约束证据、审核通过/驳回入口）、相关类型与 router 三个管理员路由；按修正将分析抽屉与任务对象解耦；后端无改动；npm type-check/build 通过；无新增测试。
 - 20.0-I 审核中心与操作审计：后端 AuditLogController/Service/Repository 增加 targetType 筛选（仅查询条件，不改分页排序），既有审计测试同步参数；前端新增 AdminReviewView（待审核任务、详情、通过/驳回、INSUFFICIENT 不开放操作）、AdminAuditView（分页、时间/操作者/动作/对象类型/对象 ID 筛选、详情抽屉）、admin-review-audit API、AuditLog 类型、router；审计对象类型筛选按修正改为普通输入框；后台无新表/迁移；最新全量 561 项通过；npm type-check/build 通过；无新增测试。
 - 20.1-A E2E 基线：新增本地隔离 E2E 数据库与脚本（`scripts/e2e/`）；本机仅 Windows PowerShell 5.1，因此 `Invoke-ApiSmoke.ps1` 已做 PS5.1/curl.exe 兼容并以 UTF-8 BOM 保存；`Start-LocalE2E.ps1` 增加 `RandomNumberGenerator.Create().GetBytes` 兼容，仍为交互式输入口令。首次冒烟因全新库无 ACTIVE 宿主版本失败，随后通过管理员 API 创建宿主版本 1.0.0（ACTIVE）并重跑，32 项 [PASS] 全部通过。临时环境凭据仅保存在仓库外本地配置，不提交。
+- 20.1-B 认证/权限边界：新增 `Invoke-AuthBoundary.ps1`（与完整业务冒烟分离）；自动创建临时发布者；若库中无 ACTIVE 宿主则创建一个唯一测试版本（`99.0.0-e2e-*`），否则复用。已验证两条分支：先复用现有 `1.1.0` 得 22 项 PASS；归档全部 ACTIVE 宿主后重跑，自动创建 `99.0.0-e2e-20261227194917` 得 23 项 PASS。覆盖匿名公开访问、双向角色 403、错误/篡改 JWT 401、重置/禁用后旧 JWT 401、禁用账号重新登录 401。
 
 ## 当前审核模型约定
 
@@ -114,11 +117,11 @@
 1. 首次管理员尚未在本机数据库创建（需要通过环境变量显式初始化，方式见下）；历史测试用户密码不是 BCrypt，不能直接登录新接口。
 2. JWT 会话版本机制已完成（V20）：管理员重置密码/禁用账号后旧 JWT 失效；历史无 ver 的 JWT 被拒绝。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
-4. 20.0 页面阶段已完成；20.1-A 真实 HTTP 联调冒烟已完成（32 项通过）；20.1-B 认证/权限专项、20.1-C 业务闭环、20.1-D 浏览器 E2E 待执行。可选 AI 抽取仍待开发。
-5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A～I 全部页面、20.1-A 已完成；下一步 20.1-B 认证与权限边界。导入批次查询/错误下载列为运维便利功能。
+4. 20.0 页面阶段已完成；20.1-A 真实 HTTP 冒烟（32 项）与 20.1-B 认证/权限边界（23 项）已完成；20.1-C 业务闭环、20.1-D 浏览器 E2E 待执行。可选 AI 抽取仍待开发。
+5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A～I 全部页面、20.1-A、20.1-B 已完成；下一步 20.1-C 业务闭环联调。导入批次查询/错误下载列为运维便利功能。
 6. 20.0-B 已补公开插件检索/详情/依赖与公开生态统计 API，前端插件检索/详情页已接入；20.1-A 已用真实登录态管理员/发布者临时账号验证核心接口。
 7. 数据库迁移：已建立 audit_log、review_task、导入/分析/宿主确认/JWT 版本等手工迁移脚本（V14-V20）；本次 `dsh_risk3_e2e` 使用 Hibernate `ddl-auto=update` 自动建表未执行 V14-V20，后续需整理完整正式迁移方案并验证全新库。
-8. 脚本/环境缺口：本机没有 PowerShell 7（pwsh），已改用 Windows PowerShell 5.1 兼容版本；全新 E2E 库没有 ACTIVE 宿主版本，冒烟前需手动/脚本种子一个；`Start-LocalE2E.ps1` 仍为交互式，本次后端是用等价环境变量手工启动验证的。
+8. 脚本/环境缺口：本机没有 PowerShell 7（pwsh），已改用 Windows PowerShell 5.1 兼容版本；20.1-B 脚本会自动种子 ACTIVE 宿主版本，全新库可先运行它再运行完整冒烟；`Start-LocalE2E.ps1` 仍为交互式，本次后端是用等价环境变量手工启动验证的。
 
 ## 最近测试数量（最新全量 561）
 
@@ -141,6 +144,7 @@
 - 20.0-H 无新增测试、无后端变更；仅执行后端 test-compile 与前端 type-check/build。
 - 20.0-I 无新增测试；后端新增审计 targetType 筛选并同步既有测试；最新全量 561 通过。
 - 20.1-A 不新增后端测试；真实 API 冒烟脚本 32 项全部 PASS（详见上方）。
+- 20.1-B 不新增后端测试；`Invoke-AuthBoundary.ps1` 真实 HTTP 23 项 PASS（自动种子分支；复用分支 22 项 PASS）。
 - 其余算法/服务单元测试详见源码 `src/test/java`。
 
 ## 首次管理员初始化（不要把真实密码写入仓库或文档）
@@ -155,7 +159,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「认证权限边界测试」**：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （2026-12-27 新开；接续 20.1-B；已发送 main `5b4624c`、全量 561、20.1-A 32 项冒烟通过与脚本/环境说明）
+- **当前对话「认证权限边界测试」**：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （2026-12-27 新开；20.1-B 已完成并验证；下一步 20.1-C 业务闭环联调）
 - 旧对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上下文已满归档；完成 20.0-A～I 全部页面与 20.1-A E2E 基线）
 - 旧对话「MySQL集成测试」：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （历史归档；完成 B4、M4 19.1、19.2、19.3、19.4；全量 558）
 - 旧对话「开发操作审计功能」：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （历史归档；18.1/18.2-A/B1/B2/B3 记录在此，因响应停滞已切换新对话）
