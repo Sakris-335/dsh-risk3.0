@@ -13,7 +13,7 @@
 
 ## 当前状态
 
-- **最新全量回归：574 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**（20.1-E3-A 后；新增 MetadataImportQueryControllerIntegrationTest 4 项）。
+- **最新全量回归：576 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**（20.1-F1-A 后；PublicPluginCatalogServiceTest 由 3 项扩为 5 项）。
 - 20.0-I 定向：AuditLogServiceTest 4 + AuditLogControllerIntegrationTest 4 + MySqlAuditLogIntegrationTest 3 = 11 项通过。
 - 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 20.1-A 联调冒烟（2026-12-27）：隔离库 `dsh_risk3_e2e`，真实 HTTP 冒烟 **32 项全部 PASS**（公开接口 200、匿名 401、管理员/发布者登录、403 隔离、导入批次 1、插件/版本/依赖/声明流程、分析任务 1 COMPLETED、冲突候选 1 VERIFIED、审计筛选、密码重置后旧 JWT 401、篡改 JWT 401、新密码登录 200）。
@@ -28,7 +28,9 @@
 - 20.1-E3-A 导入批次查询与错误导出后端已完成：新增 `GET /api/v1/admin/metadata-imports`（分页、status 筛选）、批次详情、批次明细分页（status 筛选）、`/errors/export?format=csv|json`；`MetadataImportQueryService` 只读管理员权限；V23 手工索引；原有上传/幂等/组级事务未改。机械修复：将错误明细 JSON 使用的 Jackson 2 导入改为项目 Jackson 3（`tools.jackson.core.JacksonException`、`tools.jackson.databind.ObjectMapper`）。验证：test-compile BUILD SUCCESS；定向 `MetadataImportQueryControllerIntegrationTest` 4 + `MySqlMetadataImportIntegrationTest` 4 通过；全量 574 通过；E2E 库已执行 V23。HTTP：批次 2 条（1 COMPLETED、1 PARTIAL）；批次 2 details total=3 状态 FAILED/SKIPPED/IMPORTED；FAILED 1；CSV/JSON 均 200（text/csv/application/json）；匿名 401、发布者 403；page=-1/size=0/size=51→400；不存在批次→404。
 - 20.1-E3-B 前端已完成：`types/api.ts` 扩展 `MetadataImportBatch`（batchId/fileSha256/操作者）并新增 `MetadataImportDetail`；`api/admin-pipeline.ts` 接入批次历史、详情、明细分页/筛选、带 Token 的错误 CSV/JSON Blob 下载；`AdminImportView.vue` 保留原上传/汇总，新增批次历史表格、批次详情抽屉、插件组明细分页/状态筛选与下载按钮。机械 TS 修复：下载文件名 `match` 可选链处理（TS2532），在 `admin-pipeline.ts`。验证：`npm run type-check`、`npm run build` 成功；无新增后端/数据库改动。浏览器：管理员导入页显示 2 条批次历史；批次 2 详情抽屉显示文件/SHA/统计；批次状态筛选“部分成功”后 1 条；明细状态筛选“失败”后 1 条并显示错误码/字段路径/错误原因；下载 CSV 按钮触发生成且 Console 无应用错误；上传 UI 仍受浏览器扩展文件 URL 权限限制未复验。全量基线保持 574。
 - 20.1-F 最终缺口审查（ChatGPT，2026-12-27）：当前 P1 业务闭环已完成，但严格按规格书 v2.0 仍有产品差距，不能直接判为全部完成。必须收尾：F1/P02 检索增强（名称、作者、包名、仓库地址）、F2/P03 插件详情（兼容性声明、人工关系、自动冲突候选）、F3/P07 生态与算法统计页面与约束/MUS 统计接口（当前仅有 `/api/v1/stats/overview`）、F4/M1 管理员插件管理（下架、归属转移、审计）、F5/M2/M5 批量兼容声明与人工关系撤销、F6 数学回归（析取约束两两 SAT / 整体 UNSAT 用例）、F7 文档/最终回归。另有环境/验收条件：真实 3935 条数据、浏览器扩展文件上传权限、全新空库初始化与旧库升级迁移验证（V21/V22/V23）、账号注册方案确认。下一步从 20.1-F1 开始。
+- 20.1-F1-A 检索后端已完成：公开插件接口新增 `name`、`authorPrefix`、`packageName`、`repoUrl` 检索参数（其中作者前缀前缀匹配/其余包含匹配，组合条件 AND，`keyword` 跨名称/作者/包名/仓库 OR 匹配），保留 `keyword/page/size`；公开范围仍固定 PUBLISHED；未改 DTO/前端。验证：test-compile BUILD SUCCESS；`PublicPluginCatalogServiceTest` 5 项通过；全量 576 项通过；真实 HTTP：默认公开 3 条（ID 11/10/8）；name/author/package/repo 各自 1 条（ID 11）；keyword=e2e-ui 1 条；keyword=e2e-test 2 条；组合匹配 1 条、不匹配 0 条；`page=-1`、`size=51` 返回 400。
 - 最近提交（均已推送）：
+  - `4885f9c`：20.1-F1-A 公开插件检索增强后端（检索参数、公开范围保持、5 项定向测试；全量 576 通过）
   - `fcb8f03`：20.1-E3-B 前端导入批次历史/详情/明细/错误下载（type-check/build 通过；浏览器页面与筛选验证通过）
   - `2e3d302`：20.1-E3-A 导入批次历史查询与错误导出（MetadataImportQueryService/Controller、DTO、Repository 分页、V23 索引、4 项集成测试；全量 574 通过）
   - `1889cce`：20.1-E2-B 修复旧 INSUFFICIENT 任务仍可操作（PublisherWorkspaceView 最新任务/目标状态判断、allClaims 跨版本定位；新增 ReviewControllerIntegrationTest 的 /publisher/reviews 测试；全量 570 通过）
@@ -138,14 +140,14 @@
 1. 首次管理员尚未在本机数据库创建（需要通过环境变量显式初始化，方式见下）；历史测试用户密码不是 BCrypt，不能直接登录新接口。
 2. JWT 会话版本机制已完成（V20）：管理员重置密码/禁用账号后旧 JWT 失效；历史无 ver 的 JWT 被拒绝。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
-4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1 访客组合检查 A/B、20.1-E2 审核历史/INSUFFICIENT、20.1-E3 导入历史/错误导出前后端均已完成并验证。20.1-F 审计确认仍有 P02/P03/P07/M1/M2/M5 等规格缺口，不能直接视为规格全部完成。可选 AI 抽取仍待开发。
-5. 后续路线（2026-12-27 GPT 最终审计）：19.1–19.4、20.0-A～I、20.1-A～E 完成；下一步 20.1-F1（P02 检索增强）、F2（P03 详情增强）、F3（P07 统计页/接口）、F4（M1 管理员插件管理）、F5（M2/M5 管理补充）、F6（数学回归测试）、F7（文档/最终回归）；真实 3935 条数据、全新库/旧库迁移验证与浏览器上传权限作为独立验收/环境前置条件。
+4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1 访客组合检查 A/B、20.1-E2 审核历史/INSUFFICIENT、20.1-E3 导入历史/错误导出前后端均已完成并验证。20.1-F1-A 检索后端已完成，等待 F1-B 前端。
+5. 后续路线（2026-12-27 GPT 最终审计）：19.1–19.4、20.0-A～I、20.1-A～E 完成；下一步 20.1-F1-B（P02 前端检索界面）、F2（P03 详情增强）、F3（P07 统计页/接口）、F4（M1 管理员插件管理）、F5（M2/M5 管理补充）、F6（数学回归测试）、F7（文档/最终回归）；真实 3935 条数据、全新库/旧库迁移验证与浏览器上传权限作为独立验收/环境前置条件。
 6. 20.0-B 已补公开插件检索/详情/依赖与公开生态统计 API，前端插件检索/详情页已接入；20.1-A 已用真实登录态管理员/发布者临时账号验证核心接口。
 7. 数据库迁移：已建立 audit_log、review_task、导入/分析/宿主确认/JWT 版本等手工迁移脚本（V14-V20）；本次 `dsh_risk3_e2e` 使用 Hibernate `ddl-auto=update` 自动建表未执行 V14-V20，后续需整理完整正式迁移方案并验证全新库。
 8. 脚本/环境缺口：本机没有 PowerShell 7（pwsh），已改用 Windows PowerShell 5.1 兼容版本；20.1-B 脚本会自动种子 ACTIVE 宿主版本，全新库可先运行它再运行完整冒烟；`Start-LocalE2E.ps1` 仍为交互式，本次后端是用等价环境变量手工启动验证的。浏览器扩展未开启“Allow access to file URLs”，UI 文件上传测试被阻止（需用户在浏览器扩展设置中开启后再复验）。
 9. 20.1-D 修复已完成（`113cbe2`）：未登录首页使用公开统计；已登录管理员仍使用管理员统计；两种身份均浏览器复验通过。浏览器扩展文件 URL 权限、宿主编辑、账号重置/禁用、UI 启动分析、UI 声明/冲突审核、审计详情抽屉仍为未复验/环境受限项。
 
-## 最近测试数量（最新全量 574）
+## 最近测试数量（最新全量 576）
 
 - 真实 MySQL：MySqlPersistence 3、MySqlCheckRecord 3、MySqlCombination 2、MySqlRealDataScenario 4、MySqlCheckRecordQuery 6、MySqlPublisher 8、MySqlReviewTask 8、MySqlAuditLog 3、MySqlReviewTaskConcurrency 2、MySqlDetectionAdmission 7、MySqlAdminStatistics 1、MySqlAdminUserManagement 1、MySqlMetadataImportIntegrationTest 4 = 52
 - Controller/Security MockMvc：AuthController 3、CombinationCheck 9、CombinationCheckSecurity 4、CheckRecord 7、Publisher 8、Review 12、AuditLog 4、AdminStatistics 3、AdminUser 6 = 56
@@ -171,6 +173,7 @@
 - 20.1-E2-B：ReviewControllerIntegrationTest 新增 1 项 `/publisher/reviews` 测试；全量由 569 增至 570，全部通过；前端 type-check/build 成功；浏览器修复复验通过（旧 INSUFFICIENT 任务不再显示为待修正，插件 12 保持 PENDING，历史记录仍保留 32/31/30）。
 - 20.1-E3-A：MetadataImportQueryControllerIntegrationTest 新增 4 项；定向 8 项（含 MySqlMetadataImportIntegrationTest 4）通过；全量 574 通过（2026-12-27）；E2E 库已执行 V23。
 - 20.1-E3-B：无新增自动化测试；前端 type-check/build 成功；浏览器验证批次历史/详情抽屉/状态筛选/明细分页筛选/错误下载触发通过；上传 UI 因扩展文件 URL 权限未复验。
+- 20.1-F1-A：PublicPluginCatalogServiceTest 由 3 项扩为 5 项；定向 5 项、全量 576 项通过（2026-12-27）。
 - 20.1-A 不新增后端测试；真实 API 冒烟脚本 32 项全部 PASS（详见上方）。
 - 20.1-B 不新增后端测试；`Invoke-AuthBoundary.ps1` 真实 HTTP 23 项 PASS（自动种子分支；复用分支 22 项 PASS）。
 - 20.1-C 不新增后端测试；`Invoke-BusinessClosure.ps1` 真实 HTTP 91 项 PASS。
@@ -188,7 +191,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「修复发布者待修正项」**：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （2026-12-27 新开；上一对话「认证权限边界测试」上下文已满归档；E2-B、E3 A/B 已验；已收到最终缺口审查，准备开始 20.1-F1）
+- **当前对话「修复发布者待修正项」**：https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa （2026-12-27 新开；上一对话「认证权限边界测试」上下文已满归档；E2-B、E3 A/B 已验；F1-A 检索后端完成，等待 F1-B 前端）
 - 旧对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上下文已满归档；完成 20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2-A 与 E2-B 初版）
 - 旧对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上下文已满归档；完成 20.0-A～I 全部页面与 20.1-A E2E 基线）
 - 旧对话「MySQL集成测试」：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （历史归档；完成 B4、M4 19.1、19.2、19.3、19.4；全量 558）
