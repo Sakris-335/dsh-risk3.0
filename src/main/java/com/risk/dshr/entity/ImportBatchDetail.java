@@ -3,6 +3,10 @@ package com.risk.dshr.entity;
 import com.risk.dshr.entity.enums.ImportDetailStatus;
 import jakarta.persistence.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.time.LocalDateTime;
 
 @Entity
@@ -20,6 +24,12 @@ import java.time.LocalDateTime;
         }
 )
 public class ImportBatchDetail {
+
+    private static final int PLUGIN_KEY_MAX_LENGTH = 600;
+    private static final int HASH_LENGTH = 64;
+    private static final int SEPARATOR_LENGTH = 1;
+    private static final int PREFIX_LENGTH =
+            PLUGIN_KEY_MAX_LENGTH - HASH_LENGTH - SEPARATOR_LENGTH;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -68,14 +78,81 @@ public class ImportBatchDetail {
             String errorMessage
     ) {
         this.batch = batch;
-        this.pluginKey = pluginKey;
-        this.pluginName = pluginName;
+        this.pluginKey = normalizePluginKey(pluginKey);
+        this.pluginName = normalizePluginName(pluginName);
         this.recordNumber = recordNumber;
         this.status = status;
         this.errorCode = errorCode;
         this.fieldPath = fieldPath;
         this.errorMessage = errorMessage;
         this.createdAt = LocalDateTime.now();
+    }
+
+    /**
+     * 将插件组 key 规范化到数据库允许的 600 字符以内。
+     *
+     * 短 key 原样保留。
+     * 超长 key 使用前缀 + SHA-256 摘要，避免简单截断导致不同插件组
+     * 因前缀相同而无法区分。
+     *
+     * 格式：
+     * 前 535 个字符 + "|" + 64 位 SHA-256
+     */
+    public static String normalizePluginKey(String value) {
+        if (value == null || value.isBlank()) {
+            return "__UNKNOWN__";
+        }
+
+        if (value.length() <= PLUGIN_KEY_MAX_LENGTH) {
+            return value;
+        }
+
+        String prefix = firstCodePoints(value, PREFIX_LENGTH);
+        String hash = sha256(value);
+
+        return prefix + "|" + hash;
+    }
+
+    private static String firstCodePoints(
+            String value,
+            int maxCodePoints
+    ) {
+        int codePointCount = value.codePointCount(0, value.length());
+
+        if (codePointCount <= maxCodePoints) {
+            return value;
+        }
+
+        int endIndex = value.offsetByCodePoints(0, maxCodePoints);
+        return value.substring(0, endIndex);
+    }
+
+    private static String sha256(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(
+                    value.getBytes(StandardCharsets.UTF_8)
+            );
+
+            return HexFormat.of().formatHex(hash);
+
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(
+                    "当前运行环境不支持 SHA-256",
+                    exception
+            );
+        }
+    }
+
+    private String normalizePluginName(String value) {
+        if (value == null || value.isBlank()) {
+            return "未知插件";
+        }
+
+        return value.length() <= 150
+                ? value
+                : value.substring(0, 150);
     }
 
     public Long getId() {

@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
         indexes = {
                 @Index(
                         name = "idx_metadata_import_created",
-                        columnList = "created_at"
+                        columnList = "started_at"
                 ),
                 @Index(
                         name = "idx_metadata_import_status",
