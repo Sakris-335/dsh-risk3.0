@@ -147,7 +147,7 @@ class ReviewTaskConcurrencyAndRelationSourceTest {
     {
         CompatibilityRelation relation = createVerifiedRelation(null);
 
-        when(relationRepository.findById(100L))
+        when(relationRepository.findByIdForUpdate(100L))
                 .thenReturn(Optional.of(relation));
 
         assertThrows(

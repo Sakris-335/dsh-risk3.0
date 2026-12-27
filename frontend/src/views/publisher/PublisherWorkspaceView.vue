@@ -8,6 +8,7 @@ import { getActiveDshVersions } from '../../api/compatibility'
 
 import {
   createPublisherClaim,
+  createPublisherClaimsBatch,
   createPublisherDependency,
   createPublisherPlugin,
   createPublisherRelation,
@@ -37,6 +38,7 @@ import type {
 } from '../../types/api'
 
 import type {
+  PublisherClaimBatchRequest,
   PublisherPluginCreateRequest,
   PublisherPluginUpdateRequest,
   PublisherVersionCreateRequest
@@ -103,7 +105,7 @@ const dependencyForm = ref({
 })
 
 const claimForm = ref({
-  dshVersionId: undefined as number | undefined,
+  dshVersionIds: [] as number[],
   supportStatus: 'SUPPORTED' as
     'SUPPORTED' | 'UNSUPPORTED' | 'UNKNOWN',
   evidenceUrl: ''
@@ -709,7 +711,7 @@ function editInsufficientClaim(claim: PublisherClaim) {
 
   editingClaimId.value = claim.id
   claimForm.value = {
-    dshVersionId: claim.dshVersionId,
+    dshVersionIds: [claim.dshVersionId],
     supportStatus: claim.supportStatus,
     evidenceUrl: claim.evidenceUrl || ''
   }
@@ -720,47 +722,78 @@ function editInsufficientClaim(claim: PublisherClaim) {
 function cancelClaimEdit() {
   editingClaimId.value = null
   claimForm.value = {
-    dshVersionId: undefined,
+    dshVersionIds: [],
     supportStatus: 'SUPPORTED',
     evidenceUrl: ''
   }
 }
 
 async function saveClaim() {
-  if (!selectedVersionId.value || !claimForm.value.dshVersionId) {
-    ElMessage.warning('请选择插件版本和 DSH 宿主版本')
+  const versionId = selectedVersionId.value
+  const dshVersionIds = claimForm.value.dshVersionIds
+
+  if (!versionId || dshVersionIds.length === 0) {
+    ElMessage.warning('请选择插件版本和至少一个 DSH 宿主版本')
+    return
+  }
+
+  /*
+   * INSUFFICIENT 修正必须更新原声明 ID，
+   * 不允许将多条宿主声明混成一次修正。
+   */
+  if (
+    editingClaimId.value !== null
+    && dshVersionIds.length !== 1
+  ) {
+    ElMessage.warning('修正已有声明时只能选择原宿主版本')
     return
   }
 
   saving.value = true
 
   try {
-    const saved = await createPublisherClaim(selectedVersionId.value, {
-      dshVersionId: claimForm.value.dshVersionId,
-      supportStatus: claimForm.value.supportStatus,
-      sourceType: 'MANUAL',
-      evidenceUrl: claimForm.value.evidenceUrl.trim() || undefined
-    })
+    const evidenceUrl =
+      claimForm.value.evidenceUrl.trim() || undefined
 
-    await submitReview('CLAIM', saved.id)
+    if (editingClaimId.value !== null) {
+      const saved = await createPublisherClaim(versionId, {
+        dshVersionId: dshVersionIds[0]!,
+        supportStatus: claimForm.value.supportStatus,
+        sourceType: 'MANUAL',
+        evidenceUrl
+      })
 
-    ElMessage.success(
-      editingClaimId.value !== null
-        ? '原兼容性声明已修正并重新提交'
-        : '兼容性声明已提交审核'
-    )
+      await submitReview('CLAIM', saved.id)
+
+      ElMessage.success('原兼容性声明已修正并重新提交')
+    } else {
+      const request: PublisherClaimBatchRequest = {
+        dshVersionIds,
+        supportStatus: claimForm.value.supportStatus,
+        evidenceUrl
+      }
+
+      const savedClaims = await createPublisherClaimsBatch(
+        versionId,
+        request
+      )
+
+      ElMessage.success(
+        `已创建 ${savedClaims.length} 条兼容性声明，并分别提交审核`
+      )
+    }
 
     cancelClaimEdit()
+
     await Promise.all([
-      loadVersionRecords(selectedVersionId.value),
-      loadReviewTasks()
+      loadVersionRecords(versionId),
+      loadReviewTasks(),
+      loadAllVersionChoices()
     ])
   } catch (error) {
     showError(error, '兼容性声明提交失败')
 
-    if (selectedVersionId.value) {
-      await loadVersionRecords(selectedVersionId.value).catch(() => undefined)
-    }
+    await loadVersionRecords(versionId).catch(() => undefined)
   } finally {
     saving.value = false
   }
@@ -1420,8 +1453,15 @@ onMounted(() => {
         <el-form label-width="120px" class="entry-form">
           <el-form-item label="DSH 宿主版本">
             <el-select
-              v-model="claimForm.dshVersionId"
-              placeholder="选择 ACTIVE 宿主版本"
+              v-model="claimForm.dshVersionIds"
+              multiple
+              filterable
+              clearable
+              collapse-tags
+              collapse-tags-tooltip
+              :disabled="editingClaimId !== null"
+              placeholder="选择一个或多个 ACTIVE 宿主版本"
+              style="width: 100%"
             >
               <el-option
                 v-for="host in hostVersions"
@@ -1448,10 +1488,17 @@ onMounted(() => {
             <el-button
               type="primary"
               :loading="saving"
-              :disabled="!selectedVersionId"
+              :disabled="
+                !selectedVersionId ||
+                claimForm.dshVersionIds.length === 0
+              "
               @click="saveClaim"
             >
-              {{ editingClaimId !== null ? '保存修正并重新提交' : '提交声明并申请审核' }}
+              {{
+                editingClaimId !== null
+                  ? '保存修正并重新提交'
+                  : `批量提交 ${claimForm.dshVersionIds.length} 条声明`
+              }}
             </el-button>
 
             <el-button

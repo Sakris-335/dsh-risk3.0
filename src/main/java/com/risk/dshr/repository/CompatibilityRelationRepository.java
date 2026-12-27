@@ -6,7 +6,9 @@ import com.risk.dshr.entity.enums.RelationStatus;
 import com.risk.dshr.entity.enums.RelationType;
 import com.risk.dshr.entity.enums.PluginStatus;
 import com.risk.dshr.entity.enums.PluginVersionStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -110,5 +112,20 @@ public interface CompatibilityRelationRepository
 
     List<CompatibilityRelation> findByCreatedBy_IdOrderByCreatedAtDesc(
             Long createdById
+    );
+
+    /**
+     * 撤销人工关系时锁定目标行。
+     *
+     * 防止并发撤销请求同时基于 VERIFIED 状态执行。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT r
+            FROM CompatibilityRelation r
+            WHERE r.id = :relationId
+            """)
+    Optional<CompatibilityRelation> findByIdForUpdate(
+            @Param("relationId") Long relationId
     );
 }

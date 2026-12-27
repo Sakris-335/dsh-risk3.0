@@ -7,7 +7,8 @@ import {
   getAdminReviewHistory,
   getAdminReviewTaskDetail,
   markAdminReviewInsufficient,
-  rejectAdminReviewTask
+  rejectAdminReviewTask,
+  revokeAdminRelation
 } from '../../api/admin-review-audit'
 import { ApiHttpError } from '../../api/http'
 
@@ -30,6 +31,7 @@ const tasks = ref<ReviewTask[]>([])
 
 const selectedTask = ref<ReviewTask | null>(null)
 const detailVisible = ref(false)
+const revokedRelationIds = ref<Set<number>>(new Set())
 
 const statusFilter = ref<ReviewTaskStatus | 'ALL'>('ALL')
 const typeFilter = ref<ReviewTargetType | 'ALL'>('ALL')
@@ -289,6 +291,52 @@ async function handleReview(
     await loadTasks()
   } catch (error) {
     showError(error, '审核操作失败，请刷新后确认任务状态')
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+async function handleRevokeRelation(task: ReviewTask) {
+  if (
+    task.targetType !== 'MANUAL_RELATION'
+    || task.status !== 'APPROVED'
+    || actionLoading.value
+    || revokedRelationIds.value.has(task.targetId)
+  ) {
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm(
+      `确认撤销人工关系 #${task.targetId}？撤销后该关系不再参与新组合检查，历史报告不受影响。`,
+      '撤销人工关系',
+      {
+        type: 'warning',
+        confirmButtonText: '确认撤销',
+        cancelButtonText: '取消'
+      }
+    )
+  } catch {
+    return
+  }
+
+  actionLoading.value = true
+
+  try {
+    await revokeAdminRelation(task.targetId)
+
+    revokedRelationIds.value = new Set([
+      ...revokedRelationIds.value,
+      task.targetId
+    ])
+
+    ElMessage.success(
+      `人工关系 #${task.targetId} 已撤销；如果此前已撤销，本次操作为幂等成功`
+    )
+
+    await loadTasks()
+  } catch (error) {
+    showError(error, '人工关系撤销失败，请刷新后确认关系状态')
   } finally {
     actionLoading.value = false
   }
@@ -567,6 +615,34 @@ onMounted(loadTasks)
             >
               标记材料不足
             </el-button>
+          </div>
+
+          <div
+            v-else-if="
+              selectedTask.targetType === 'MANUAL_RELATION'
+              && selectedTask.status === 'APPROVED'
+            "
+            class="review-actions"
+          >
+            <el-button
+              type="danger"
+              plain
+              :loading="actionLoading"
+              :disabled="revokedRelationIds.has(selectedTask.targetId)"
+              @click="handleRevokeRelation(selectedTask)"
+            >
+              {{
+                revokedRelationIds.has(selectedTask.targetId)
+                  ? '本次会话已撤销'
+                  : '撤销人工关系'
+              }}
+            </el-button>
+
+            <el-alert
+              type="info"
+              :closable="false"
+              title="撤销只影响新组合检查，历史检查报告保留原快照。"
+            />
           </div>
 
           <el-alert

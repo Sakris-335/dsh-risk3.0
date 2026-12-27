@@ -2,6 +2,7 @@ package com.risk.dshr.controller;
 
 import com.risk.dshr.entity.enums.*;
 import com.risk.dshr.security.CurrentUser;
+import com.risk.dshr.service.PublisherBatchClaimService;
 import com.risk.dshr.service.PublisherService;
 import com.risk.dshr.service.dto.*;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +35,9 @@ class PublisherControllerIntegrationTest {
 
     @MockitoBean
     private PublisherService publisherService;
+
+    @MockitoBean
+    private PublisherBatchClaimService publisherBatchClaimService;
 
     @BeforeEach
     void setUpSecurityContext() {

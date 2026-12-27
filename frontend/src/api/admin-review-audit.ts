@@ -125,3 +125,17 @@ export async function getAdminAuditLogs(
 
   return response.data.data
 }
+
+/**
+ * 撤销已审核通过的人工关系。
+ *
+ * 后端接口幂等：
+ * 已经 REVOKED 的关系重复请求仍返回成功。
+ */
+export async function revokeAdminRelation(
+  relationId: number
+): Promise<void> {
+  await http.post<ApiResponse<null>>(
+    `/admin/relations/${relationId}/revoke`
+  )
+}

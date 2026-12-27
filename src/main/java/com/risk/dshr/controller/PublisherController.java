@@ -2,6 +2,7 @@ package com.risk.dshr.controller;
 
 import com.risk.dshr.common.ApiResponse;
 import com.risk.dshr.security.CurrentUser;
+import com.risk.dshr.service.PublisherBatchClaimService;
 import com.risk.dshr.service.PublisherService;
 import com.risk.dshr.service.dto.*;
 import jakarta.validation.Valid;
@@ -16,9 +17,14 @@ import java.util.List;
 public class PublisherController {
 
     private final PublisherService publisherService;
+    private final PublisherBatchClaimService publisherBatchClaimService;
 
-    public PublisherController(PublisherService publisherService) {
+    public PublisherController(
+            PublisherService publisherService,
+            PublisherBatchClaimService publisherBatchClaimService
+    ) {
         this.publisherService = publisherService;
+        this.publisherBatchClaimService = publisherBatchClaimService;
     }
 
     @PostMapping("/plugins")
@@ -147,6 +153,29 @@ public class PublisherController {
     ) {
         PublisherClaimResponse result =
                 publisherService.registerClaim(
+                        currentUser,
+                        versionId,
+                        request
+                );
+
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    /**
+     * 为一个插件版本批量登记多个宿主兼容性声明。
+     *
+     * 每条声明分别生成 CLAIM 审核任务。
+     * 批量声明创建与审核任务创建在同一事务内。
+     */
+    @PostMapping("/plugin-versions/{versionId}/claims/batch")
+    public ResponseEntity<ApiResponse<List<PublisherClaimResponse>>>
+    registerClaimsBatch(
+            @AuthenticationPrincipal CurrentUser currentUser,
+            @PathVariable Long versionId,
+            @RequestBody PublisherClaimBatchRequest request
+    ) {
+        List<PublisherClaimResponse> result =
+                publisherBatchClaimService.registerBatch(
                         currentUser,
                         versionId,
                         request

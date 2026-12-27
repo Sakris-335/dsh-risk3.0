@@ -439,6 +439,15 @@ public class ReviewTaskService {
 
     /**
      * 管理员撤销人工关系。
+     *
+     * 状态规则：
+     * VERIFIED -> REVOKED
+     *
+     * 幂等规则：
+     * MANUAL + REVOKED 再次请求时直接成功返回，
+     * 不重复更新，也不重复写审计。
+     *
+     * PESSIMISTIC_WRITE 保证并发撤销请求串行执行。
      */
     @Transactional
     public void revokeRelation(
@@ -447,16 +456,30 @@ public class ReviewTaskService {
     ) {
         requireAdmin(currentUser);
 
-        CompatibilityRelation relation = relationRepository
-                .findById(relationId)
-                .orElseThrow(() ->
-                        new EntityNotFoundException("关系不存在")
-                );
+        if (relationId == null || relationId <= 0) {
+            throw new IllegalArgumentException(
+                    "关系 ID 必须为正整数"
+            );
+        }
+
+        CompatibilityRelation relation =
+                relationRepository.findByIdForUpdate(relationId)
+                        .orElseThrow(() ->
+                                new EntityNotFoundException("关系不存在")
+                        );
 
         if (relation.getSource() != RelationSource.MANUAL) {
             throw new IllegalArgumentException(
                     "只有 MANUAL 来源的人工关系才能撤销"
             );
+        }
+
+        /*
+         * 已撤销记录属于幂等成功。
+         * 不再重复写审计，避免审计日志被重试请求污染。
+         */
+        if (relation.getStatus() == RelationStatus.REVOKED) {
+            return;
         }
 
         if (relation.getStatus() != RelationStatus.VERIFIED) {
@@ -470,6 +493,10 @@ public class ReviewTaskService {
                 relationId
         );
 
+        /*
+         * 业务状态更新和审计写入处于同一事务。
+         * 审计失败时，REVOKED 状态也会回滚。
+         */
         auditLogService.record(
                 currentUser,
                 "RELATION.REVOKE",

@@ -53,6 +53,12 @@ export interface PublisherClaimCreateRequest {
   evidenceUrl?: string
 }
 
+export interface PublisherClaimBatchRequest {
+  dshVersionIds: number[]
+  supportStatus: 'SUPPORTED' | 'UNSUPPORTED' | 'UNKNOWN'
+  evidenceUrl?: string
+}
+
 export interface PublisherRelationCreateRequest {
   pluginVersionAId: number
   pluginVersionBId: number
@@ -174,6 +180,24 @@ export function createPublisherClaim(
   return unwrap(
     http.post<ApiResponse<PublisherClaim>>(
       `/publisher/plugin-versions/${versionId}/claims`,
+      request
+    )
+  )
+}
+
+/**
+ * 批量登记同一插件版本的多个宿主兼容性声明。
+ *
+ * 后端会为每条声明分别创建 CLAIM 审核任务，
+ * 不需要前端再逐条调用 submitPublisherReview。
+ */
+export function createPublisherClaimsBatch(
+  versionId: number,
+  request: PublisherClaimBatchRequest
+): Promise<PublisherClaim[]> {
+  return unwrap(
+    http.post<ApiResponse<PublisherClaim[]>>(
+      `/publisher/plugin-versions/${versionId}/claims/batch`,
       request
     )
   )
