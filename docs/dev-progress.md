@@ -47,10 +47,11 @@
 - 20.0-G 管理员工作台：前端 admin API、AdminWorkspaceView、admin 类型，router 接入 /admin、/admin/hosts、/admin/users；统计概览、宿主版本管理（创建/编辑/归档/恢复）、账号管理（列表/创建/启停/重置密码）；后端无改动、无新增测试；`mvn test-compile` 与 npm type-check/build 通过；未跑全量，预计 561；提交 `f615a62`。
 - 20.0-H 元数据导入/全量分析/冲突候选：前端 admin-pipeline API、AdminImportView、AdminAnalysisView、AdminConflictsView、相关类型，router 接入 /admin/import、/admin/analysis、/admin/conflicts；分析抽屉状态改为独立 detailVisible；后端无改动、无新增测试；`mvn test-compile` 与 npm type-check/build 通过；未跑全量，预计 561；提交 `460dbda`。
 - 20.0-I 审核中心与操作审计：后端 AuditLogController/Service/Repository 增加 targetType 筛选，既有审计测试同步参数；前端 AdminReviewView、AdminAuditView、admin-review-audit API、AuditLog 类型、router 接入；审计对象类型筛选改为普通输入框；定向 11 项通过；npm type-check/build 通过；全量 561 项通过；无新增测试；提交 `8793876`。
+- 20.1-A E2E 基线：新增 `scripts/e2e/`（Create-E2EDatabase.sql、Start-LocalE2E.ps1、Invoke-ApiSmoke.ps1、README），隔离库 `dsh_risk3_e2e`；本机仅有 Windows PowerShell 5.1，冒烟脚本已改为 curl.exe+PS5.1 兼容并保存 UTF-8 BOM；首次因全新库无 ACTIVE 宿主版本失败，管理员 API 创建 1.0.0 后重跑；真实 HTTP 冒烟 32 项全部 PASS（导入批次 1、分析任务 1 COMPLETED、冲突候选 1 VERIFIED、旧 JWT 401、篡改 JWT 401、新密码登录 200）；无新增后端测试；本地临时凭据保存在仓库外，不提交；提交 `3324dd7`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面已完成，全量 561 项通过；下一步 20.1 前后端联调/E2E。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面及 20.1-A 真实 HTTP 冒烟已完成，全量 561 项通过；下一步 20.1-B 认证与权限边界专项。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
