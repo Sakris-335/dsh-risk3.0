@@ -315,4 +315,55 @@ class AnalysisRunExecutionServiceTest {
 
         verifyNoInteractions(conflictMemberRepository);
     }
+
+    @Test
+    void shouldAnalyzeImportedBatchWithoutRequiringPluginPublished() {
+        ImportBatch batch = mock(ImportBatch.class);
+        when(batch.getId()).thenReturn(88L);
+        when(batch.getStatus()).thenReturn(ImportBatchStatus.COMPLETED);
+
+        AnalysisRun batchRun = new AnalysisRun(
+                "import-batch-88",
+                "1.0.0",
+                "M4-1.0.0",
+                null,
+                batch
+        );
+
+        when(analysisRunRepository.findById(2L))
+                .thenReturn(Optional.of(batchRun));
+
+        PluginVersion importedVersion =
+                createPluginVersion(501L, "imported-plugin", "1.0.0");
+
+        when(importBatchRepository.findById(88L))
+                .thenReturn(Optional.of(batch));
+
+        when(pluginVersionRepository.findActiveVersionsForImportBatch(
+                88L,
+                ImportDetailStatus.IMPORTED,
+                PluginVersionStatus.ACTIVE
+        )).thenReturn(List.of(importedVersion));
+
+        when(dependencyRepository.findAllForAnalysis(
+                anyCollection()
+        )).thenReturn(List.of());
+
+        AnalysisRunResponse response = service.execute(2L);
+
+        assertEquals(AnalysisRunStatus.COMPLETED, response.status());
+        assertEquals(1, response.pluginCount());
+
+        verify(pluginVersionRepository).findActiveVersionsForImportBatch(
+                88L,
+                ImportDetailStatus.IMPORTED,
+                PluginVersionStatus.ACTIVE
+        );
+
+        verify(pluginVersionRepository, never())
+                .findEligibleVersionsWithPlugin(
+                        PluginVersionStatus.ACTIVE,
+                        PluginStatus.PUBLISHED
+                );
+    }
 }
