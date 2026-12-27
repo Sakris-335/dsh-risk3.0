@@ -1,6 +1,6 @@
 # DSH 插件安装组合风险检测系统 — 开发交接
 
-更新时间：2026-12-27 19:35（Asia/Shanghai）
+更新时间：2026-12-27 19:50（Asia/Shanghai）
 
 ## 仓库与协作方式
 
@@ -13,9 +13,10 @@
 
 ## 当前状态
 
-- 上次全量回归：**558 项全部通过**（19.4）；20.0-B 定向 `PublicPluginCatalogServiceTest` 3 项及上下文/安全 5 项通过，新增 3 项后预计全量 561（尚未执行全量）。
+- 上次全量回归：**558 项全部通过**（19.4）；20.0-B 新增 `PublicPluginCatalogServiceTest` 3 项；20.0-C 无新增测试，后端组合检查相关定向 20 项通过；预计全量 561（尚未执行全量）。
 - 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 最近提交（均已推送）：
+  - `b2062dc`：20.0-C 组合检查与报告（CombinationCheckResponse.Finding 增加 evidence；CombinationCompatibilityCheckService 填充 evidence；前端 compatibility API、ApiHttpError、CompatibilityCheckView、CheckReportView、types/router；node type-check/build 通过；后端定向 20 项通过）
   - `0865508`：20.0-B 公开插件目录与生态统计后端 API + 前端插件检索/详情页（PublicPluginCatalogService/Controller、PublicStatisticsService/Controller、PluginRepository/CompatibilityClaimRepository/CompatibilityRelationRepository 查询、SecurityConfig 公开端点、frontend plugins API/types/list/detail/router；PublicPluginCatalogServiceTest 3；npm type-check/build 通过）
   - `126b1a1`：20.0-A Vue 3 前端脚手架（frontend/：Vite+TS、Pinia、Router、Axios、Element Plus、ECharts；登录页、布局、首页统计、占位页和全局样式；npm install/type-check/build 通过）
   - `2dc7021`：记录前端阶段新 ChatGPT 对话 URL 的 docs 更新
@@ -79,6 +80,7 @@
 - 19.4 JWT 会话版本：SysUser 增加 tokenVersion（0 初始化）和 invalidateSessions()；JwtService 签发/解析 ver claim，缺失 ver 的历史 JWT 被拒绝；JwtAuthenticationFilter 加载数据库用户并比较 tokenVersion/账号状态；AdminUserService 重置密码与 ACTIVE→DISABLED 时递增版本；V20 迁移已落盘并在本机 MySQL 执行；JwtSessionVersionTest 5 项通过；全量 558 通过。
 - 20.0-A Vue 3 前端脚手架：frontend/ 使用 Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios + Element Plus + ECharts；已完成 package/vite/tsconfig、API client 与 401/403 处理、token 工具、auth/dashboard API、auth store、路由守卫、AppLayout、登录页、首页统计、PlaceholderView、全局样式；`npm install`、`npm run type-check`、`npm run build` 均成功；前端不做自动化测试；已启动真实后端并完成公开 API 冒烟（见下）。
 - 20.0-B 公开插件目录与生态统计：后端新增公开 GET /api/v1/plugins、/api/v1/plugins/{id}、/api/v1/plugins/{id}/dependencies、/api/v1/stats/overview，仅暴露已发布插件与 ACTIVE 版本/已审核数据；前端新增 PluginListView/PluginDetailView、plugins API/types、路由；`PublicPluginCatalogServiceTest` 3 项通过；npm type-check/build 通过。真实后端冒烟：GET /api/v1/stats/overview 200（当前 publishedPlugins=0）、GET /api/v1/plugins?page=0&size=10 200（空数据，totalElements=0）、匿名 GET /api/v1/admin/statistics/overview 401。
+- 20.0-C 组合检查与报告：后端 CombinationCheckResponse.Finding 增加 evidence 并在 CombinationCompatibilityCheckService 填充（保持原算法与路由）；前端新增 compatibility API、ApiHttpError 状态区分、CompatibilityCheckView（宿主/插件版本选择、最多20个、登录权限错误处理）、CheckReportView（SAT/UNSAT/UNKNOWN、宿主兼容性、MUS、人工互斥、未知项、记录ID）、相关类型与路由（组合检查/报告 requiresAuth）；type-check 与 build 通过；后端定向 20 项通过；未跑全量。实现中移除了未使用的 lastResult 变量并修正 TS 类型错误；npm build 初因本机内存不足失败，关闭 Agent 浏览器后构建成功。
 
 ## 当前审核模型约定
 
@@ -96,7 +98,7 @@
 2. JWT 会话版本机制已完成（V20）：管理员重置密码/禁用账号后旧 JWT 失效；历史无 ver 的 JWT 被拒绝。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
 4. 20.0-A 前端脚手架已完成；可选 AI 抽取与 E2E 仍待开发。审计已覆盖审核提交/审批/驳回/撤销关系、账号管理，其他业务操作审计可后续接入。
-5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A 前端脚手架、20.0-B 插件检索与详情均已完成；下一步 20.0-C 组合检查/报告，之后检查历史、发布者工作台、宿主确认、管理员工作台、导入/分析、审核/审计，最后 20.1 联调与 E2E。导入批次查询/错误下载列为运维便利功能。
+5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A 前端脚手架、20.0-B 插件检索与详情、20.0-C 组合检查/报告均已完成；下一步 20.0-D 检查历史，之后发布者工作台、宿主确认、管理员工作台、导入/分析、审核/审计，最后 20.1 联调与 E2E。导入批次查询/错误下载列为运维便利功能。
 6. 20.0-B 已补公开插件检索/详情/依赖与公开生态统计 API，前端插件检索/详情页已接入；尚未执行登录态联调（当前无真实管理员口令）。
 7. 数据库迁移：已建立 audit_log、review_task、导入/分析/宿主确认/JWT 版本等手工迁移脚本（V14-V20）；部分本地新表由测试 ddl-auto=update 创建，仍需整理完整正式迁移方案。
 
@@ -112,6 +114,7 @@
 - 19.3 新增：HostVersionConfirmationServiceTest 5。
 - 19.4 新增：JwtSessionVersionTest 5（19.2+19.3+19.4 合计新增 16，全量总数 558）。
 - 20.0-B 新增：PublicPluginCatalogServiceTest 3（预计总数 561；尚未全量）。
+- 20.0-C 无新增测试；后端组合检查相关定向 20 项通过。
 - 其余算法/服务单元测试详见源码 `src/test/java`。
 
 ## 首次管理员初始化（不要把真实密码写入仓库或文档）
@@ -126,7 +129,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「Vue 3 前端」**：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （2026-12-27 新开；20.0-A、20.0-B 已完成并验证；等待 20.0-C 组合检查与报告）
+- **当前对话「Vue 3 前端」**：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （2026-12-27 新开；20.0-A、20.0-B、20.0-C 已完成并验证；等待 20.0-D 检查历史）
 - 旧对话「MySQL集成测试」：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （历史归档；完成 B4、M4 19.1、19.2、19.3、19.4；全量 558）
 - 旧对话「开发操作审计功能」：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （历史归档；18.1/18.2-A/B1/B2/B3 记录在此，因响应停滞已切换新对话）
 - 上一对话（上下文已满）：「继续开发安排 (1)」https://chatgpt.com/c/6b2fa4c1-2588-83e8-b5bb-5e09cf9ccaf8
