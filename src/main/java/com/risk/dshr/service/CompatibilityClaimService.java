@@ -5,6 +5,7 @@ import com.risk.dshr.entity.DshVersion;
 import com.risk.dshr.entity.PluginVersion;
 import com.risk.dshr.entity.SysUser;
 import com.risk.dshr.entity.enums.ClaimReviewStatus;
+import com.risk.dshr.entity.enums.DshVersionStatus;
 import com.risk.dshr.entity.enums.UserRole;
 import com.risk.dshr.entity.enums.UserStatus;
 import com.risk.dshr.repository.CompatibilityClaimRepository;
@@ -68,6 +69,12 @@ public class CompatibilityClaimService {
 
         DshVersion dshVersion = dshVersionRepository.findById(dshVersionId)
                 .orElseThrow(() -> new IllegalArgumentException("DSH 版本不存在"));
+
+        if (dshVersion.getStatus() != DshVersionStatus.ACTIVE) {
+            throw new IllegalArgumentException(
+                    "不能为已归档的 DSH 宿主版本提交新的兼容性声明"
+            );
+        }
 
         if (claimRepository.existsByPluginVersion_IdAndDshVersion_Id(
                 pluginVersionId, dshVersionId)) {

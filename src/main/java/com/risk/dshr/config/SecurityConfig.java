@@ -60,6 +60,18 @@ public class SecurityConfig {
                                 "/api/v1/auth/login"
                         ).permitAll()
 
+                        /*
+                         * 公开宿主版本目录：
+                         * 仅开放 GET，不开放任何写操作。
+                         */
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/dsh-versions"
+                        ).permitAll()
+
+                        /*
+                         * 管理员接口仍然要求 ADMIN。
+                         */
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole("ADMIN")
 

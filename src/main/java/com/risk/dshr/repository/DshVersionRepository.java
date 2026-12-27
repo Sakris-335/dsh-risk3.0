@@ -15,4 +15,17 @@ public interface DshVersionRepository
     boolean existsByVersion(String version);
 
     List<DshVersion> findByStatus(DshVersionStatus status);
+
+    /**
+     * 公开宿主版本列表。
+     * 只查询指定状态，并按发布日期、版本号倒序。
+     */
+    List<DshVersion> findByStatusOrderByReleaseDateDescVersionDesc(
+            DshVersionStatus status
+    );
+
+    /**
+     * 管理员查看全部版本，包含已归档版本。
+     */
+    List<DshVersion> findAllByOrderByCreatedAtDesc();
 }

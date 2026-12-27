@@ -287,4 +287,31 @@ class CompatibilityClaimServiceTest {
 
         verify(claimRepository, never()).save(any());
     }
+
+    @Test
+    void shouldRejectClaimForArchivedDshVersion() {
+        DshVersion archivedVersion = new DshVersion(
+                "0.9.0",
+                DshVersionChannel.STABLE,
+                null,
+                null,
+                DshVersionStatus.ARCHIVED
+        );
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(publisher));
+        when(pluginVersionRepository.findById(2L))
+                .thenReturn(Optional.of(pluginVersion));
+        when(dshVersionRepository.findById(3L))
+                .thenReturn(Optional.of(archivedVersion));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.registerClaim(
+                        1L, 2L, 3L, createClaim()
+                )
+        );
+
+        verify(claimRepository, never()).save(any());
+    }
 }
