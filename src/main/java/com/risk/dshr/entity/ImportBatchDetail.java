@@ -6,8 +6,8 @@ import jakarta.persistence.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 
 @Entity
 @Table(
@@ -20,6 +20,10 @@ import java.time.LocalDateTime;
                 @Index(
                         name = "idx_import_detail_status",
                         columnList = "status"
+                ),
+                @Index(
+                        name = "idx_import_detail_plugin",
+                        columnList = "plugin_id"
                 )
         }
 )
@@ -38,6 +42,16 @@ public class ImportBatchDetail {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "batch_id", nullable = false)
     private ImportBatch batch;
+
+    /**
+     * 对应本次导入实际创建的插件。
+     *
+     * 失败、跳过及历史明细允许为空。
+     * 不使用插件名称或 plugin_key 反向匹配。
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plugin_id")
+    private Plugin plugin;
 
     @Column(name = "plugin_key", nullable = false, length = 600)
     private String pluginKey;
@@ -67,6 +81,11 @@ public class ImportBatchDetail {
     protected ImportBatchDetail() {
     }
 
+    /**
+     * 兼容原有失败、跳过明细写入。
+     *
+     * 此构造器不建立插件关联。
+     */
     public ImportBatchDetail(
             ImportBatch batch,
             String pluginKey,
@@ -77,7 +96,51 @@ public class ImportBatchDetail {
             String fieldPath,
             String errorMessage
     ) {
+        this(
+                batch,
+                null,
+                pluginKey,
+                pluginName,
+                recordNumber,
+                status,
+                errorCode,
+                fieldPath,
+                errorMessage
+        );
+    }
+
+    /**
+     * 成功导入明细专用构造器。
+     *
+     * 必须传入本次真实保存的 Plugin 实体。
+     */
+    public ImportBatchDetail(
+            ImportBatch batch,
+            Plugin plugin,
+            String pluginKey,
+            String pluginName,
+            Integer recordNumber,
+            ImportDetailStatus status,
+            String errorCode,
+            String fieldPath,
+            String errorMessage
+    ) {
+        if (batch == null) {
+            throw new IllegalArgumentException("导入批次不能为空");
+        }
+
+        if (status == null) {
+            throw new IllegalArgumentException("导入明细状态不能为空");
+        }
+
+        if (status == ImportDetailStatus.IMPORTED && plugin == null) {
+            throw new IllegalArgumentException(
+                    "成功导入的明细必须关联插件"
+            );
+        }
+
         this.batch = batch;
+        this.plugin = plugin;
         this.pluginKey = normalizePluginKey(pluginKey);
         this.pluginName = normalizePluginName(pluginName);
         this.recordNumber = recordNumber;
@@ -91,12 +154,8 @@ public class ImportBatchDetail {
     /**
      * 将插件组 key 规范化到数据库允许的 600 字符以内。
      *
-     * 短 key 原样保留。
-     * 超长 key 使用前缀 + SHA-256 摘要，避免简单截断导致不同插件组
-     * 因前缀相同而无法区分。
-     *
-     * 格式：
-     * 前 535 个字符 + "|" + 64 位 SHA-256
+     * 超长 key 使用前缀 + SHA-256 摘要，
+     * 避免不同插件组因简单截断而无法区分。
      */
     public static String normalizePluginKey(String value) {
         if (value == null || value.isBlank()) {
@@ -161,6 +220,10 @@ public class ImportBatchDetail {
 
     public ImportBatch getBatch() {
         return batch;
+    }
+
+    public Plugin getPlugin() {
+        return plugin;
     }
 
     public String getPluginKey() {

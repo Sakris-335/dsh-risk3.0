@@ -36,4 +36,19 @@ public interface ImportBatchDetailRepository
      * 统计指定批次的全部明细数量。
      */
     long countByBatch_Id(Long batchId);
+
+    /**
+     * 查询批次内已经成功关联插件实体的明细。
+     */
+    List<ImportBatchDetail> findByBatch_IdAndPlugin_IdIsNotNullOrderByIdAsc(
+            Long batchId
+    );
+
+    /**
+     * 根据批次和插件 ID 查询导入明细。
+     */
+    List<ImportBatchDetail> findByBatch_IdAndPlugin_IdOrderByIdAsc(
+            Long batchId,
+            Long pluginId
+    );
 }

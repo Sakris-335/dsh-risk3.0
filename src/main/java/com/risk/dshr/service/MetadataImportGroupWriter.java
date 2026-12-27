@@ -129,8 +129,14 @@ public class MetadataImportGroupWriter {
             );
         }
 
+        /*
+         * 关键修正：
+         * 成功导入明细直接关联本次创建的真实插件实体。
+         * 不使用 pluginName 或 pluginKey 进行后续反向匹配。
+         */
         ImportBatchDetail detail = new ImportBatchDetail(
                 batch,
+                savedPlugin,
                 pluginKey,
                 pluginData.name(),
                 recordNumber,
