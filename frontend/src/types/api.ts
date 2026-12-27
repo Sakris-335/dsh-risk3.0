@@ -319,3 +319,17 @@ export interface HostVersionConfirmation {
   updatedAt: string
   respondedAt?: string | null
 }
+
+export type AdminUserRole = 'ADMIN' | 'PUBLISHER'
+
+export type AdminUserStatus = 'ACTIVE' | 'DISABLED'
+
+export interface AdminUser {
+  id: number
+  username: string
+  displayName?: string | null
+  role: AdminUserRole
+  status: AdminUserStatus
+  createdAt: string
+  updatedAt: string
+}

@@ -131,7 +131,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin',
         name: 'AdminDashboard',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminWorkspaceView.vue'),
         meta: {
           title: '管理员工作台',
           requiresAuth: true
@@ -176,7 +176,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin/hosts',
         name: 'AdminHosts',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminWorkspaceView.vue'),
         meta: {
           title: '宿主版本管理',
           requiresAuth: true
@@ -194,7 +194,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'admin/users',
         name: 'AdminUsers',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/admin/AdminWorkspaceView.vue'),
         meta: {
           title: '账号管理',
           requiresAuth: true
