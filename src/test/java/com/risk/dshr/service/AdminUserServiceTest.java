@@ -190,7 +190,7 @@ class AdminUserServiceTest {
                 UserStatus.ACTIVE
         );
 
-        when(sysUserRepository.findById(20L))
+        when(sysUserRepository.findByIdForUpdate(20L))
                 .thenReturn(Optional.of(target));
 
         when(passwordEncoder.encode("AnotherStrong!45"))
@@ -209,6 +209,7 @@ class AdminUserServiceTest {
 
         assertEquals("publisher", result.username());
         assertEquals("new-bcrypt-hash", target.getPasswordHash());
+        verify(sysUserRepository).findByIdForUpdate(20L);
 
         verify(auditLogService).record(
                 eq(admin),
@@ -228,7 +229,7 @@ class AdminUserServiceTest {
                 UserStatus.ACTIVE
         );
 
-        when(sysUserRepository.findById(1L))
+        when(sysUserRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(target));
 
         assertThrows(
@@ -253,7 +254,7 @@ class AdminUserServiceTest {
                 UserStatus.ACTIVE
         );
 
-        when(sysUserRepository.findById(3L))
+        when(sysUserRepository.findByIdForUpdate(3L))
                 .thenReturn(Optional.of(target));
 
         when(sysUserRepository.findByRoleAndStatusForUpdate(
@@ -270,6 +271,11 @@ class AdminUserServiceTest {
                 )
         );
 
+        verify(sysUserRepository).findByRoleAndStatusForUpdate(
+                UserRole.ADMIN,
+                UserStatus.ACTIVE
+        );
+        verify(sysUserRepository).findByIdForUpdate(3L);
         verify(sysUserRepository, never()).save(any());
         verifyNoInteractions(auditLogService);
     }
@@ -327,7 +333,7 @@ class AdminUserServiceTest {
                 UserStatus.ACTIVE
         );
 
-        when(sysUserRepository.findById(99L))
+        when(sysUserRepository.findByIdForUpdate(99L))
                 .thenReturn(Optional.of(systemUser));
 
         assertThrows(
@@ -357,7 +363,7 @@ class AdminUserServiceTest {
                 UserStatus.ACTIVE
         );
 
-        when(sysUserRepository.findById(99L))
+        when(sysUserRepository.findByIdForUpdate(99L))
                 .thenReturn(Optional.of(systemUser));
 
         assertThrows(

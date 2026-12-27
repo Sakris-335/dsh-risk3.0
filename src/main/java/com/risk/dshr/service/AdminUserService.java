@@ -121,7 +121,7 @@ public class AdminUserService {
 
         PasswordPolicy.validate(request.newPassword());
 
-        SysUser user = findUser(userId);
+        SysUser user = findUserForUpdate(userId);
 
         rejectReservedAccount(user);
 
@@ -166,7 +166,20 @@ public class AdminUserService {
             throw new IllegalArgumentException("账号状态不能为空");
         }
 
-        SysUser target = findUser(userId);
+        // 禁用操作先按固定顺序锁定 ACTIVE 管理员集合。
+        // 所有并发禁用操作都先获取同一组锁，避免两个事务同时
+        // 基于旧的 ACTIVE 管理员数量作出判断。
+        List<SysUser> activeAdmins = List.of();
+
+        if (request.status() == UserStatus.DISABLED) {
+            activeAdmins = sysUserRepository.findByRoleAndStatusForUpdate(
+                    UserRole.ADMIN,
+                    UserStatus.ACTIVE
+            );
+        }
+
+        // 再锁定目标用户，防止密码重置、禁用等操作并发覆盖状态。
+        SysUser target = findUserForUpdate(userId);
 
         rejectReservedAccount(target);
 
@@ -182,18 +195,10 @@ public class AdminUserService {
                         && target.getStatus() == UserStatus.ACTIVE
                         && request.status() == UserStatus.DISABLED;
 
-        if (disablingActiveAdmin) {
-            var activeAdmins =
-                    sysUserRepository.findByRoleAndStatusForUpdate(
-                            UserRole.ADMIN,
-                            UserStatus.ACTIVE
-                    );
-
-            if (activeAdmins.size() <= 1) {
-                throw new IllegalStateException(
-                        "不能禁用最后一个有效管理员账号"
-                );
-            }
+        if (disablingActiveAdmin && activeAdmins.size() <= 1) {
+            throw new IllegalStateException(
+                    "不能禁用最后一个有效管理员账号"
+            );
         }
 
         boolean disablingActiveAccount =
@@ -221,12 +226,12 @@ public class AdminUserService {
         return AdminUserResponse.from(saved);
     }
 
-    private SysUser findUser(Long userId) {
+    private SysUser findUserForUpdate(Long userId) {
         if (userId == null) {
             throw new EntityNotFoundException("用户不存在");
         }
 
-        return sysUserRepository.findById(userId)
+        return sysUserRepository.findByIdForUpdate(userId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("用户不存在")
                 );

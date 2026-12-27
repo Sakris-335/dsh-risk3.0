@@ -209,7 +209,7 @@ class JwtSessionVersionTest {
                 auditLogService
         );
 
-        when(sysUserRepository.findById(20L))
+        when(sysUserRepository.findByIdForUpdate(20L))
                 .thenReturn(Optional.of(target));
 
         when(passwordEncoder.encode("AnotherStrong!45"))
@@ -257,7 +257,7 @@ class JwtSessionVersionTest {
                 auditLogService
         );
 
-        when(sysUserRepository.findById(20L))
+        when(sysUserRepository.findByIdForUpdate(20L))
                 .thenReturn(Optional.of(target));
 
         when(sysUserRepository.save(target))
