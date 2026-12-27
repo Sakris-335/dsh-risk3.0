@@ -38,11 +38,12 @@
 - 19.4 JWT 会话版本：SysUser 增加 tokenVersion/invalidateSessions；JwtService 签发/解析 ver，缺失 ver 历史 JWT 被拒绝；JwtAuthenticationFilter 数据库校验 tokenVersion/账号状态；AdminUserService 重置密码及 ACTIVE→DISABLED 时递增版本；V20 迁移已在本机 MySQL 执行；JwtSessionVersionTest 5 项通过；机械修复：CombinationCheckSecurityTest 的 TokenClaims 构造参数补 tokenVersion。全量回归 **558 项通过**；提交 `3dee396`。
 - 19.2 宿主版本管理：DshVersionRepository 查询、4 个 DTO、DshVersionService（新增/编辑/状态、唯一版本、审计）、DshVersionController（公开 GET /api/v1/dsh-versions、管理 /api/v1/admin/dsh-versions）、SecurityConfig 公开 GET、CompatibilityClaimService 拒绝 ARCHIVED 宿主版本新声明；DshVersionServiceTest 5、CompatibilityClaimServiceTest +1；定向 19 项与上下文/安全 5 项通过；未跑全量，预计 548；提交 `27ec2e7`。
 - 19.3 宿主新版本重新确认：HostVersionConfirmationRequest 实体/状态枚举/决定枚举/Repository；HostVersionConfirmationService 幂等生成请求、发布者支持/不支持/暂不确认（明确响应复用 CompatibilityClaim RECONFIRM + 审核任务，暂不确认 DEFERRED 保留待响应）、管理员补齐；DshVersionService 创建事务内生成请求；发布者/管理员/公开兼容性 Controller；SecurityConfig 公开 GET；CompatibilityClaimRepository 公开已审核声明查询；V19 迁移已在本机 MySQL 执行；HostVersionConfirmationServiceTest 5 项、DshVersionServiceTest 5 项、CompatibilityClaimServiceTest 14 项、上下文/安全 5 项通过；未跑全量，预计 553；提交 `2ec3890`。
-- 20.0-A Vue 3 前端脚手架：新建 frontend/，Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios + Element Plus + ECharts；脚手架、API client、token 工具、auth/dashboard API、auth store、路由守卫、AppLayout、登录页、首页统计、占位页与全局样式均完成；`npm install`、`npm run type-check`、`npm run build` 成功；未执行真实 API 联调冒烟；提交 `126b1a1`。
+- 20.0-A Vue 3 前端脚手架：新建 frontend/，Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios + Element Plus + ECharts；脚手架、API client、token 工具、auth/dashboard API、auth store、路由守卫、AppLayout、登录页、首页统计、占位页与全局样式均完成；`npm install`、`npm run type-check`、`npm run build` 成功；提交 `126b1a1`。
+- 20.0-B 公开插件目录与生态统计：后端新增 PublicPluginCatalogService/Controller、PublicStatisticsService/Controller、Repository 公开查询、SecurityConfig 公开路由；前端新增 plugins API、类型、PluginListView、PluginDetailView、路由；PublicPluginCatalogServiceTest 3 项、上下文/安全 5 项通过；npm type-check/build 通过；真实后端公开接口冒烟：stats/overview 200，plugins?page=0&size=10 200（空数据），匿名 admin/statistics/overview 401；未跑并发全量，预计 561；提交 `0865508`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4 已完成；20.0-A 前端脚手架已完成，继续 20.0-B 插件检索与详情及后续页面，最后 20.1 前后端联调/E2E。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A、20.0-B 已完成；继续 20.0-C 组合检查与报告及后续页面，最后 20.1 前后端联调/E2E。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
