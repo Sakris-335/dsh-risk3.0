@@ -1,6 +1,6 @@
 # DSH 插件安装组合风险检测系统 — 开发交接
 
-更新时间：2026-12-27 20:50（Asia/Shanghai）
+更新时间：2026-12-27 21:05（Asia/Shanghai）
 
 ## 仓库与协作方式
 
@@ -13,9 +13,10 @@
 
 ## 当前状态
 
-- 上次全量回归：**558 项全部通过**（19.4）；20.0-B 新增 `PublicPluginCatalogServiceTest` 3 项；20.0-C 无新增测试、组合检查相关定向 20 项通过；20.0-D 后端定向 21 项通过；20.0-E 后端定向 28 项通过；20.0-F 后端定向 5 项通过；20.0-G 无后端改动、无新增测试；预计全量 561（尚未执行全量）。
+- 上次全量回归：**558 项全部通过**（19.4）；20.0-B 新增 `PublicPluginCatalogServiceTest` 3 项；20.0-C 无新增测试、组合检查相关定向 20 项通过；20.0-D 后端定向 21 项通过；20.0-E 后端定向 28 项通过；20.0-F 后端定向 5 项通过；20.0-G/H 无后端改动、无新增测试；预计全量 561（尚未执行全量）。
 - 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 最近提交（均已推送）：
+  - `460dbda`：20.0-H 元数据导入/全量分析/冲突候选（frontend admin-pipeline API、AdminImportView 上传、AdminAnalysisView 任务/批次范围/抽屉、AdminConflictsView 候选+MUS+审核入口、types 追加、router 三个管理员路由、分析抽屉状态修正；后端无改动；npm type-check/build 通过）
   - `f615a62`：20.0-G 管理员工作台（frontend admin API、AdminWorkspaceView、admin 类型、router 中 /admin、/admin/hosts、/admin/users；统计概览、宿主版本管理、账号管理；后端无改动；npm type-check/build 通过）
   - `c77b5a6`：20.0-F 宿主新版本重新确认（HostVersionConfirmationResponse 暴露 evidenceUrl；发布者 API 增加查询/响应方法；类型补 evidenceUrl；确认页替换占位页，实现列表/支持/不支持/暂不确认/证据链接/审核状态；HostVersionConfirmationServiceTest 5 项通过；npm type-check/build 通过）
   - `f036c71`：20.0-E 发布者工作台（后端 PublisherService/Controller 增加本人依赖/声明/关系只读接口、CompatibilityRelationRepository 查询；前端 PublisherWorkspaceView、发布者 API、类型、路由、宿主确认占位页；PublisherServiceTest 补 mock；定向 28 项通过；npm type-check/build 通过）
@@ -88,7 +89,8 @@
 - 20.0-D 检查历史：后端在 constraintSnapshot 中独立持久化 algorithmStatus；前端新增 CheckHistoryView（分页、空状态、记录跳转）、compatibility API 分页查询、CheckRecordSummary 类型，CheckReportView 优先读持久化状态、兼容旧 query，router 历史路由接入；后端定向 21 项通过；npm type-check/build 通过（构建时关闭浏览器释放内存后成功）；无新增后端测试。
 - 20.0-E 发布者工作台：后端新增发布者本人依赖/声明/关系查询接口（GET /api/v1/publisher/plugin-versions/{versionId}/dependencies、/claims、/relations），所有查询先校验发布者权限与版本归属；前端新增 PublisherWorkspaceView（我的插件、版本、依赖登记、声明提交、人工关系、审核状态）、发布者 API/types、路由与宿主重新确认占位页；定向 PublisherServiceTest 8 + PublisherControllerIntegrationTest 8 + ReviewControllerIntegrationTest 12 = 28 项通过；npm type-check/build 通过；无新增测试。
 - 20.0-F 宿主新版本重新确认：HostVersionConfirmationResponse 增加 evidenceUrl 并返回关联声明证据；前端发布者 API 增加确认请求查询与响应，确认页面（沿用 PublisherConfirmationsPlaceholderView.vue 路径）支持列表、SUPPORTED/UNSUPPORTED/DEFER 响应、响应说明、证据链接、草稿审核状态展示；HostVersionConfirmationServiceTest 5 项通过；npm type-check/build 通过；无新增测试。
-- 20.0-G 管理员工作台：前端新增 admin API（宿主版本 CRUD/归档恢复、账号创建/重置密码/启停、管理员统计），AdminWorkspaceView 统一承载 /admin、/admin/hosts、/admin/users；管理员角色由后端 401/403 控制；无后端/数据库改动；npm type-check/build 通过；无新增测试。
+- 20.0-G 管理员工作台：前端新增 admin API（宿主版本 CRUD/归档恢复、账号创建/重置/启停、管理员统计），AdminWorkspaceView 统一承载 /admin、/admin/hosts、/admin/users；管理员角色由后端 401/403 控制；无后端/数据库改动；npm type-check/build 通过；无新增测试。
+- 20.0-H 元数据导入/全量分析/冲突候选：前端新增 admin-pipeline API（导入、分析任务、候选分页/详情、审核任务查询）、AdminImportView（CSV/JSON 上传与结果）、AdminAnalysisView（正式数据/指定批次分析、分页/详情/刷新）、AdminConflictsView（候选筛选、MUS 成员与约束证据、审核通过/驳回入口）、相关类型与 router 三个管理员路由；按修正将分析抽屉与任务对象解耦；后端无改动；npm type-check/build 通过；无新增测试。
 
 ## 当前审核模型约定
 
@@ -106,7 +108,7 @@
 2. JWT 会话版本机制已完成（V20）：管理员重置密码/禁用账号后旧 JWT 失效；历史无 ver 的 JWT 被拒绝。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
 4. 20.0-A 前端脚手架已完成；可选 AI 抽取与 E2E 仍待开发。审计已覆盖审核提交/审批/驳回/撤销关系、账号管理，其他业务操作审计可后续接入。
-5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A 前端脚手架、20.0-B 插件检索与详情、20.0-C 组合检查/报告、20.0-D 检查历史、20.0-E 发布者工作台、20.0-F 宿主新版本重新确认、20.0-G 管理员工作台均已完成；下一步 20.0-H 导入/全量分析/冲突候选，之后 20.0-I 审核/审计，最后 20.1 联调与 E2E。导入批次查询/错误下载列为运维便利功能。
+5. 后续路线（2026-12-27 GPT 评估推荐）：19.1 M4 全量分析、19.2 宿主版本管理、19.3 宿主新版本重新确认、19.4 JWT 会话版本机制、20.0-A 前端脚手架、20.0-B 插件检索与详情、20.0-C 组合检查/报告、20.0-D 检查历史、20.0-E 发布者工作台、20.0-F 宿主新版本重新确认、20.0-G 管理员工作台、20.0-H 导入/全量分析/冲突候选均已完成；下一步 20.0-I 审核/审计，最后 20.1 联调与 E2E。导入批次查询/错误下载列为运维便利功能。
 6. 20.0-B 已补公开插件检索/详情/依赖与公开生态统计 API，前端插件检索/详情页已接入；尚未执行登录态联调（当前无真实管理员口令）。
 7. 数据库迁移：已建立 audit_log、review_task、导入/分析/宿主确认/JWT 版本等手工迁移脚本（V14-V20）；部分本地新表由测试 ddl-auto=update 创建，仍需整理完整正式迁移方案。
 
@@ -127,6 +129,7 @@
 - 20.0-E 无新增测试；后端定向 28 项通过（PublisherServiceTest 8、PublisherControllerIntegrationTest 8、ReviewControllerIntegrationTest 12）。
 - 20.0-F 无新增测试；后端定向 5 项通过（HostVersionConfirmationServiceTest 5）。
 - 20.0-G 无新增测试、无后端变更；仅执行后端 test-compile 与前端 type-check/build。
+- 20.0-H 无新增测试、无后端变更；仅执行后端 test-compile 与前端 type-check/build。
 - 其余算法/服务单元测试详见源码 `src/test/java`。
 
 ## 首次管理员初始化（不要把真实密码写入仓库或文档）
@@ -141,7 +144,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话「Vue 3 前端」**：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （2026-12-27 新开；20.0-A、20.0-B、20.0-C、20.0-D、20.0-E、20.0-F、20.0-G 已完成并验证；等待 20.0-H 导入/分析/冲突候选）
+- **当前对话「Vue 3 前端」**：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （2026-12-27 新开；20.0-A、20.0-B、20.0-C、20.0-D、20.0-E、20.0-F、20.0-G、20.0-H 已完成并验证；等待 20.0-I 审核/审计）
 - 旧对话「MySQL集成测试」：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （历史归档；完成 B4、M4 19.1、19.2、19.3、19.4；全量 558）
 - 旧对话「开发操作审计功能」：https://chatgpt.com/c/6b2fadbe-ab5c-83ea-a25e-7b60d1172514 （历史归档；18.1/18.2-A/B1/B2/B3 记录在此，因响应停滞已切换新对话）
 - 上一对话（上下文已满）：「继续开发安排 (1)」https://chatgpt.com/c/6b2fa4c1-2588-83e8-b5bb-5e09cf9ccaf8
