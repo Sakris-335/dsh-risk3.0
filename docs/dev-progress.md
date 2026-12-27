@@ -66,10 +66,11 @@
 - 20.1-F3-A 后端：新增公开 `/api/v1/stats/constraints` 聚合统计（插件/版本覆盖、依赖解析/模块分布、已验证冲突/MUS、检查结论、最新正式算法性能、同名插件分组），SecurityConfig 放行 GET；多 Repository 聚合查询；DTO/服务/Controller。`test-compile` 成功；PublicStatisticsServiceTest 2 项通过；全量 581 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS；真实 HTTP overview/constraints 200，constraints 返回 expected fields；默认公开范围。commit `89b243e`。
 - 20.1-F3-B 前端：`types/api.ts` 新增 PublicConstraintStatistics 等类型；新增 `api/statistics.ts`；路由 `/statistics` 与侧边栏入口；`StatisticsView.vue` 使用 ECharts 展示统计与空状态。机械 TS 修复：进度 format 可选链（TS18047）。`npm run type-check`、`npm run build` 成功；浏览器 `/statistics` 显示公开数据与 3 个图表画布，Console 无应用异常；后端无改动，全量 581。commit `185311b`。
 - 20.1-F4-A 后端：管理员插件管理三接口（列表、下架/上架状态、归属转移）及审计动作；插件/目标发布者行锁、状态冲突 409；GlobalExceptionHandler/Repository 完整替换；DTO 文件按最新响应表对齐为 AdminPluginStatusRequest/AdminPluginTransferRequest。`test-compile` 成功；AdminPluginManagementServiceTest 4 项通过；全量 585 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS；HTTP 权限/下架/幂等/恢复/归属/审计/PENDING 409 均验证通过。commit `40da535`。待确认 AdminUserService 用户锁补充。
+- 20.1-F4-B 前端：新增 `api/admin-plugins.ts`、`AdminPluginsView.vue`、AdminPlugin 类型、`/admin/plugins` 路由与侧边栏入口；支持分页/状态筛选/关键词、下架/恢复确认、409 刷新、归属转移弹窗、审计入口。`npm run type-check`、`npm run build` 成功；浏览器管理员页 12 条、已发布筛选 3 条、插件 8 UI 下架/恢复、归属弹窗打开/取消、Console 无应用异常；后端无改动，全量 585。commit `e7dd6b5`。AdminUserService 并发用户锁按 GPT 建议作为独立后端加固项，不混入本批。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2、20.1-E3 A/B、20.1-F1 A/B、20.1-F2 A/B、20.1-F3 A/B、20.1-F4-A 已完成，全量 585 项通过；下一步 F4-B 管理员插件管理前端、F5 M2/M5 管理补充、F6 数学回归测试、F7 文档/最终回归。当前 ChatGPT 对话（F4 接续）：https://chatgpt.com/c/6b3123b6-9a4c-83ea-8fd7-e86fb5013409 （旧对话上下文已满归档；F4-A 已完成，等待 F4-B）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2、20.1-E3 A/B、20.1-F1 A/B、20.1-F2 A/B、20.1-F3 A/B、20.1-F4 A/B 已完成，全量 585 项通过；下一步 F5 M2/M5 管理补充、F6 数学回归测试、F7 文档/最终回归。当前 ChatGPT 对话（F4 接续）：https://chatgpt.com/c/6b3123b6-9a4c-83ea-8fd7-e86fb5013409 （旧对话上下文已满归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
