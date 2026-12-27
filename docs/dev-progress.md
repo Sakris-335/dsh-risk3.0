@@ -31,7 +31,7 @@
 - 第十八批 18.2-B2：ImportBatch 增加 file_sha256 唯一约束；MetadataImportRequest；MetadataImportPersistenceService、MetadataImportGroupWriter、MetadataImportService（解析结果→批次/明细/错误、插件组独立事务、插件/版本/依赖/声明/审核任务写入）；V15 手工迁移脚本；本批无新增测试，test-compile 通过；提交 `e680412`。
 - 第十八批 18.2-B3：MetadataImportMultipartConfig、MetadataImportController（POST /api/v1/admin/metadata-imports，空文件/文件名/大小/UTF-8/扩展名与内容识别、ADMIN 权限由安全配置保证）；本批无新增测试。机械修复：Boot 4.2.1 中 MultipartConfigFactory 移到 org.springframework.boot.servlet；Controller 错误响应改用 new ApiResponse<>(code,message,null) 以匹配泛型（ApiResponse.error 返回 Void）。全量回归 **529 项通过**；提交 `27a2f6c` 并推送。
 - 第十八批 18.2-B4：MySqlMetadataImportIntegrationTest 4 项（批次/明细/审核任务、SHA 重复拒绝、组级回滚、部分成功）；修复 ImportBatch 索引列 created_at→started_at；ImportBatchDetail 统一 plugin_key 前缀+SHA-256 规范化；新增 V16 来源枚举迁移脚本（compatibility_claim.source_type、plugin_dependency.source_type 加 IMPORT），已在本机 MySQL 执行；修复测试中的 LazyInitialization（改用系统用户 ID 验证）和回滚场景测试数据唯一性。全量回归 **533 项通过**；提交 `fc2a444`。
-- 最近一次全量：569 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（20.1-E2-A 后，2026-12-27）。
+- 最近一次全量：569 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（20.1-E2-A 后，2026-12-27；20.1-E2-B 后端只读接口新增后尚未重跑全量，定向 27 通过）。
 - M4 19.1-A：AnalysisRun/ConstraintConflict/ConstraintConflictMember 实体及 Repository、4 个枚举、4 个 DTO、V17 迁移脚本；ImportBatchDetail.plugin_id 关联及 MetadataImportGroupWriter 写入；test-compile 通过，既有 MySqlMetadataImportIntegrationTest 4 项通过；无新增测试；提交 `46d5579`。本地库表已由测试 ddl-auto=update 创建，V17 未重复执行。
 - M4 19.1-B：AnalysisRunExecutionService（正式准入/指定批次、倒排索引、共同依赖模块求解、代表性 MUS、候选与证据持久化、未知声明统计、任务状态与耗时）；AnalysisRun.unknownDependencyCount/V18；PluginVersionRepository.findActiveVersionsForImportBatch；PluginDependencyRepository 分析查询；AnalysisRunExecutionServiceTest 5 项通过（`6405450` 4 项，`b2fd4c8` 补指定导入批次第 5 项），既有 MySqlMetadataImportIntegrationTest 4 项通过；机械修复：删除 ImportBatchDetailRepository 依赖、RunScope.datasetVersion，测试改为 lenient 以适配按场景使用的共享 stub；本地库 unknown_dependency_count 已由测试 ddl-auto=update 创建，V18 未重复执行。
 - M4 19.1-C：AnalysisRunAdminController（启动/查询分析任务、候选分页/详情）、AnalysisRunAdminService、异步执行配置/执行器、ConstraintConflictRepository/MemberRepository 查询；候选持久化同事务创建 CONSTRAINT_CONFLICT PENDING ReviewTask；ReviewTaskService 审核候选并更新 VERIFIED/REJECTED + 审计；ConstraintConflictReviewTest 4 项；机械修复：ReviewTaskService 两个既有测试补充 ConflictRepository mock（构造器签名）、新测试使用 lenient setup stub 并补 submitter stub。全量回归 **542 项通过**；提交 `06f9699`。M4 19.1 完成。
@@ -58,7 +58,7 @@
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2-A 已完成，全量 569 项通过；下一步 20.1-E2-B 前端审核历史/INSUFFICIENT、20.1-E3 导入批次历史/错误明细与最终回归。当前 ChatGPT 对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上一对话「Vue 3 前端」上下文已满归档，旧「MySQL集成测试」已归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面、20.1-A、20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2-A 已完成；20.1-E2-B 初版已提交，待修复旧 INSUFFICIENT 任务仍可操作问题并重跑全量；随后 20.1-E3 导入批次历史/错误明细与最终回归。当前 ChatGPT 对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上一对话「Vue 3 前端」上下文已满归档，旧「MySQL集成测试」已归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
