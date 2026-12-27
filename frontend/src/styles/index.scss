@@ -1,0 +1,546 @@
+:root {
+  font-family:
+    "Microsoft YaHei",
+    "PingFang SC",
+    "Segoe UI",
+    sans-serif;
+
+  color: #263445;
+  background: #f4f6fa;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --primary-color: #3568d4;
+  --sidebar-color: #17243b;
+  --page-background: #f4f6fa;
+  --text-primary: #263445;
+  --text-secondary: #8b95a5;
+  --border-color: #e9edf3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  background: var(--page-background);
+  font-size: 14px;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 238px;
+  flex-shrink: 0;
+  background: var(--sidebar-color);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  padding: 0 22px;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+
+.brand-icon,
+.login-logo {
+  width: 43px;
+  height: 43px;
+  border-radius: 12px;
+  background: #3568d4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.brand-text strong {
+  font-size: 16px;
+}
+
+.brand-text span {
+  font-size: 11px;
+  color: #a6b3c8;
+}
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 15px 10px;
+}
+
+.menu-group-title {
+  padding: 16px 12px 7px;
+  color: #8291a9;
+  font-size: 12px;
+}
+
+.sidebar-menu {
+  border: none !important;
+  background: transparent !important;
+}
+
+.sidebar-menu .el-menu-item {
+  height: 40px;
+  line-height: 40px;
+  margin: 3px 0;
+  border-radius: 7px;
+  color: #c1cbd9;
+  background: transparent;
+  font-size: 13px;
+}
+
+.sidebar-menu .el-menu-item:hover {
+  color: #fff;
+  background: rgba(255,255,255,.08);
+}
+
+.sidebar-menu .el-menu-item.is-active {
+  color: #fff;
+  background: #3568d4;
+}
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid rgba(255,255,255,.08);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #8291a9;
+  font-size: 11px;
+}
+
+.main-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  height: 66px;
+  background: #fff;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+}
+
+.breadcrumb strong {
+  color: var(--text-primary);
+}
+
+.separator {
+  color: #c5ccd5;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.page-container {
+  flex: 1;
+  padding: 26px;
+  overflow: auto;
+}
+
+.main-footer {
+  padding: 16px 26px;
+  text-align: center;
+  color: #a0a9b6;
+  font-size: 12px;
+  border-top: 1px solid var(--border-color);
+  background: #fff;
+}
+
+/* 首页 */
+
+.home-page {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.hero-section {
+  min-height: 270px;
+  padding: 42px 48px;
+  background: linear-gradient(115deg, #172b50, #294e88);
+  border-radius: 12px;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 680px;
+}
+
+.hero-tag {
+  color: #a8c7ff;
+  letter-spacing: 2px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hero-content h1 {
+  font-size: 29px;
+  margin: 18px 0;
+}
+
+.hero-content p {
+  color: #d0dbec;
+  line-height: 1.9;
+  max-width: 600px;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.hero-decoration {
+  width: 230px;
+  height: 210px;
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-symbol {
+  width: 120px;
+  height: 120px;
+  border-radius: 30px;
+  background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 2;
+}
+
+.hero-symbol span {
+  font-size: 12px;
+  color: #dce8ff;
+}
+
+.circle {
+  position: absolute;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 50%;
+}
+
+.circle-one {
+  width: 190px;
+  height: 190px;
+}
+
+.circle-two {
+  width: 230px;
+  height: 230px;
+}
+
+.section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-heading h2 {
+  margin: 0 0 7px;
+  font-size: 19px;
+}
+
+.section-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.statistics-card {
+  padding: 23px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.statistics-card span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.statistics-card strong {
+  font-size: 27px;
+  color: #263e65;
+}
+
+.chart-card {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 22px;
+}
+
+.chart-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.statistics-chart {
+  height: 310px;
+  width: 100%;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.feature-card {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 25px;
+  cursor: pointer;
+  transition: transform .2s, box-shadow .2s;
+}
+
+.feature-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(30,55,90,.08);
+}
+
+.feature-card > .el-icon {
+  color: var(--primary-color);
+}
+
+.feature-card h3 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+
+.feature-card p {
+  color: var(--text-secondary);
+  line-height: 1.7;
+  font-size: 12px;
+}
+
+/* 登录页 */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  background: #fff;
+}
+
+.login-decoration {
+  width: 48%;
+  min-height: 100vh;
+  background: linear-gradient(140deg, #172b50, #3568aa);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px;
+  color: #fff;
+}
+
+.decoration-content {
+  max-width: 490px;
+}
+
+.decoration-content h1 {
+  font-size: 30px;
+  margin: 30px 0 18px;
+}
+
+.decoration-content p {
+  color: #d0dbec;
+  line-height: 2;
+}
+
+.feature-list {
+  margin-top: 55px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #c5d7f4;
+  font-size: 14px;
+}
+
+.login-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 35px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+}
+
+.login-heading {
+  margin-bottom: 35px;
+}
+
+.login-heading h2 {
+  font-size: 26px;
+  margin-bottom: 10px;
+}
+
+.login-heading p {
+  color: var(--text-secondary);
+}
+
+.login-button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.login-tips {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 25px;
+  color: #929eae;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.login-back {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.placeholder-page {
+  min-height: 400px;
+  background: #fff;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 响应式 */
+
+@media (max-width: 1100px) {
+  .sidebar {
+    width: 205px;
+  }
+
+  .statistics-grid,
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-decoration {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 15px;
+  }
+
+  .page-container {
+    padding: 15px;
+  }
+
+  .hero-section {
+    padding: 28px 22px;
+  }
+
+  .hero-content h1 {
+    font-size: 22px;
+  }
+
+  .statistics-grid,
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .login-decoration {
+    display: none;
+  }
+
+  .login-content {
+    padding: 25px;
+  }
+}
