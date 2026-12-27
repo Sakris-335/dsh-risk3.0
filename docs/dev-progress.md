@@ -31,7 +31,7 @@
 - 第十八批 18.2-B2：ImportBatch 增加 file_sha256 唯一约束；MetadataImportRequest；MetadataImportPersistenceService、MetadataImportGroupWriter、MetadataImportService（解析结果→批次/明细/错误、插件组独立事务、插件/版本/依赖/声明/审核任务写入）；V15 手工迁移脚本；本批无新增测试，test-compile 通过；提交 `e680412`。
 - 第十八批 18.2-B3：MetadataImportMultipartConfig、MetadataImportController（POST /api/v1/admin/metadata-imports，空文件/文件名/大小/UTF-8/扩展名与内容识别、ADMIN 权限由安全配置保证）；本批无新增测试。机械修复：Boot 4.2.1 中 MultipartConfigFactory 移到 org.springframework.boot.servlet；Controller 错误响应改用 new ApiResponse<>(code,message,null) 以匹配泛型（ApiResponse.error 返回 Void）。全量回归 **529 项通过**；提交 `27a2f6c` 并推送。
 - 第十八批 18.2-B4：MySqlMetadataImportIntegrationTest 4 项（批次/明细/审核任务、SHA 重复拒绝、组级回滚、部分成功）；修复 ImportBatch 索引列 created_at→started_at；ImportBatchDetail 统一 plugin_key 前缀+SHA-256 规范化；新增 V16 来源枚举迁移脚本（compatibility_claim.source_type、plugin_dependency.source_type 加 IMPORT），已在本机 MySQL 执行；修复测试中的 LazyInitialization（改用系统用户 ID 验证）和回滚场景测试数据唯一性。全量回归 **533 项通过**；提交 `fc2a444`。
-- 最近一次全量：558 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（19.4 后里程碑回归）。
+- 最近一次全量：561 tests，Failures 0，Errors 0，Skipped 0，BUILD SUCCESS（20.0-I 后里程碑回归，2026-12-27）。
 - M4 19.1-A：AnalysisRun/ConstraintConflict/ConstraintConflictMember 实体及 Repository、4 个枚举、4 个 DTO、V17 迁移脚本；ImportBatchDetail.plugin_id 关联及 MetadataImportGroupWriter 写入；test-compile 通过，既有 MySqlMetadataImportIntegrationTest 4 项通过；无新增测试；提交 `46d5579`。本地库表已由测试 ddl-auto=update 创建，V17 未重复执行。
 - M4 19.1-B：AnalysisRunExecutionService（正式准入/指定批次、倒排索引、共同依赖模块求解、代表性 MUS、候选与证据持久化、未知声明统计、任务状态与耗时）；AnalysisRun.unknownDependencyCount/V18；PluginVersionRepository.findActiveVersionsForImportBatch；PluginDependencyRepository 分析查询；AnalysisRunExecutionServiceTest 5 项通过（`6405450` 4 项，`b2fd4c8` 补指定导入批次第 5 项），既有 MySqlMetadataImportIntegrationTest 4 项通过；机械修复：删除 ImportBatchDetailRepository 依赖、RunScope.datasetVersion，测试改为 lenient 以适配按场景使用的共享 stub；本地库 unknown_dependency_count 已由测试 ddl-auto=update 创建，V18 未重复执行。
 - M4 19.1-C：AnalysisRunAdminController（启动/查询分析任务、候选分页/详情）、AnalysisRunAdminService、异步执行配置/执行器、ConstraintConflictRepository/MemberRepository 查询；候选持久化同事务创建 CONSTRAINT_CONFLICT PENDING ReviewTask；ReviewTaskService 审核候选并更新 VERIFIED/REJECTED + 审计；ConstraintConflictReviewTest 4 项；机械修复：ReviewTaskService 两个既有测试补充 ConflictRepository mock（构造器签名）、新测试使用 lenient setup stub 并补 submitter stub。全量回归 **542 项通过**；提交 `06f9699`。M4 19.1 完成。
@@ -46,10 +46,11 @@
 - 20.0-F 宿主新版本重新确认：后端 HostVersionConfirmationResponse 增加 evidenceUrl；前端 publisher API 增加确认请求查询/响应方法，types 增加 evidenceUrl，PublisherConfirmationsPlaceholderView.vue 替换为完整确认页（列表、支持/不支持/暂不确认、响应说明、证据链接、审核状态、空/错误态）；HostVersionConfirmationServiceTest 5 项通过；npm type-check/build 通过；无新增测试；未跑全量，预计 561；提交 `c77b5a6`。
 - 20.0-G 管理员工作台：前端 admin API、AdminWorkspaceView、admin 类型，router 接入 /admin、/admin/hosts、/admin/users；统计概览、宿主版本管理（创建/编辑/归档/恢复）、账号管理（列表/创建/启停/重置密码）；后端无改动、无新增测试；`mvn test-compile` 与 npm type-check/build 通过；未跑全量，预计 561；提交 `f615a62`。
 - 20.0-H 元数据导入/全量分析/冲突候选：前端 admin-pipeline API、AdminImportView、AdminAnalysisView、AdminConflictsView、相关类型，router 接入 /admin/import、/admin/analysis、/admin/conflicts；分析抽屉状态改为独立 detailVisible；后端无改动、无新增测试；`mvn test-compile` 与 npm type-check/build 通过；未跑全量，预计 561；提交 `460dbda`。
+- 20.0-I 审核中心与操作审计：后端 AuditLogController/Service/Repository 增加 targetType 筛选，既有审计测试同步参数；前端 AdminReviewView、AdminAuditView、admin-review-audit API、AuditLog 类型、router 接入；审计对象类型筛选改为普通输入框；定向 11 项通过；npm type-check/build 通过；全量 561 项通过；无新增测试；提交 `8793876`。
 - 20.0-B 前置缺口：规格书要求公开插件检索/详情/依赖 API 与公开生态统计，当前后端缺少这些公开接口；已请求 GPT 在 20.0-B 最小补齐并遵循准入/审核状态，不泄露未审核内容；docs 更新并推送 `99bcc18`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A、20.0-B、20.0-C、20.0-D、20.0-E、20.0-F、20.0-G、20.0-H 已完成；继续 20.0-I 审核/审计及后续页面，最后 20.1 前后端联调/E2E。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4、20.0-A～I 全部页面已完成，全量 561 项通过；下一步 20.1 前后端联调/E2E。当前 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上一对话「MySQL集成测试」已归档）。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
