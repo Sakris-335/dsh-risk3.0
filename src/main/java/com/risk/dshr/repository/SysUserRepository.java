@@ -20,6 +20,21 @@ public interface SysUserRepository extends JpaRepository<SysUser, Long> {
 
     List<SysUser> findAllByOrderByIdAsc();
 
+    /**
+     * 获取指定用户的排他锁。
+     *
+     * 用于归属转移时避免目标账号同时被禁用或修改。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select u
+            from SysUser u
+            where u.id = :id
+            """)
+    Optional<SysUser> findByIdForUpdate(
+            @Param("id") Long id
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select u

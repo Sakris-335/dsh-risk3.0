@@ -77,6 +77,24 @@ public class GlobalExceptionHandler {
                 ));
     }
 
+    /**
+     * 管理员插件管理中的状态或业务冲突。
+     */
+    @ExceptionHandler(PluginManagementConflictException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePluginManagementConflict(
+            PluginManagementConflictException exception
+    ) {
+        String message = exception.getMessage();
+
+        if (message == null || message.isBlank()) {
+            message = "插件管理操作发生状态冲突";
+        }
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(409, message));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(
             IllegalArgumentException exception
