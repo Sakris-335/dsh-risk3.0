@@ -3,9 +3,11 @@ import http from './http'
 import type {
   ApiResponse,
   CheckRecordDetail,
+  CheckRecordSummary,
   CombinationCheckRequest,
   CombinationCheckResult,
-  DshVersion
+  DshVersion,
+  PageResponse
 } from '../types/api'
 
 /**
@@ -36,7 +38,7 @@ export async function submitCombinationCheck(
 
 /**
  * 查询本人检查记录详情。
- * ADMIN 可查询任意记录，PUBLISHER 只能查询本人记录。
+ * ADMIN 可查询任意记录，其他角色只能查询本人记录。
  */
 export async function getCheckRecordDetail(
   recordId: number
@@ -44,6 +46,31 @@ export async function getCheckRecordDetail(
   const response = await http.get<ApiResponse<CheckRecordDetail>>(
     `/check-records/${recordId}`
   )
+
+  return response.data.data
+}
+
+/**
+ * 分页查询检查历史。
+ *
+ * 后端规则：
+ * - ADMIN：查询全部检查记录。
+ * - 非 ADMIN：仅查询当前用户自己的检查记录。
+ *
+ * page 从 0 开始，size 最大为 100。
+ */
+export async function getCheckRecordPage(
+  page = 0,
+  size = 10
+): Promise<PageResponse<CheckRecordSummary>> {
+  const response = await http.get<
+    ApiResponse<PageResponse<CheckRecordSummary>>
+  >('/check-records', {
+    params: {
+      page,
+      size
+    }
+  })
 
   return response.data.data
 }

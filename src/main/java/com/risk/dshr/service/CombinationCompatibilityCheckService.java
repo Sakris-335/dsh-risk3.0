@@ -308,7 +308,8 @@ public class CombinationCompatibilityCheckService {
                 buildConstraintSnapshot(
                         constraintIndex,
                         dependencyUnknownReasons,
-                        hostEvaluation
+                        hostEvaluation,
+                        algorithmResult.getStatus().name()
                 )
         );
 
@@ -852,13 +853,16 @@ public class CombinationCompatibilityCheckService {
     private Map<String, Object> buildConstraintSnapshot(
             PluginConstraintIndex index,
             List<String> dependencyUnknownReasons,
-            HostEvaluation hostEvaluation
+            HostEvaluation hostEvaluation,
+            String algorithmStatus
     ) {
         Map<String, Object> snapshot =
                 new LinkedHashMap<>();
 
         snapshot.put("parserVersion", PARSER_VERSION);
         snapshot.put("algorithmVersion", ALGORITHM_VERSION);
+        // 独立保存纯版本约束算法状态，不能从综合 verdict 反推。
+        snapshot.put("algorithmStatus", algorithmStatus);
 
         List<Map<String, Object>> constraints =
                 new ArrayList<>();

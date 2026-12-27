@@ -60,6 +60,19 @@ function parseEvidence(item: CheckRecordFindingItem): Record<string, unknown> {
 }
 
 const algorithmStatus = computed<AlgorithmStatus | 'UNRECORDED'>(() => {
+  // 优先使用历史记录中持久化的算法状态。
+  const savedStatus = constraintSnapshot.value.algorithmStatus
+
+  if (
+    savedStatus === 'SAT' ||
+    savedStatus === 'UNSAT' ||
+    savedStatus === 'UNKNOWN'
+  ) {
+    return savedStatus
+  }
+
+  // 兼容 20.0-C 生成的报告链接。
+  // 旧记录没有持久化算法状态时，允许读取原检查跳转时携带的 query。
   const queryStatus = String(route.query.algorithmStatus || '')
 
   if (
@@ -70,6 +83,7 @@ const algorithmStatus = computed<AlgorithmStatus | 'UNRECORDED'>(() => {
     return queryStatus
   }
 
+  // 老记录且 URL 不含算法状态时，不从综合 verdict 推测。
   return 'UNRECORDED'
 })
 

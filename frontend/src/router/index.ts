@@ -59,7 +59,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'history',
         name: 'CheckHistory',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/compatibility/CheckHistoryView.vue'),
         meta: {
           title: '检查历史',
           requiresAuth: true

@@ -160,6 +160,20 @@ export interface CombinationCheckResult {
   durationMs: number
 }
 
+/**
+ * 检查历史列表单条记录。
+ * 对应后端 CheckRecordSummary。
+ */
+export interface CheckRecordSummary {
+  recordId: number
+  dshVersion: string
+  pluginCount: number
+  verdict: CheckVerdict
+  algorithmVersion: string
+  durationMs: number | null
+  createdAt: string
+}
+
 export interface CheckRecordDetail {
   recordId: number
   dshVersion: string
@@ -194,6 +208,7 @@ export interface CheckRecordFindingItem {
 export interface CheckConstraintSnapshot {
   parserVersion?: string
   algorithmVersion?: string
+  algorithmStatus?: AlgorithmStatus
   constraints?: Array<{
     pluginVersionId: string
     moduleName: string
