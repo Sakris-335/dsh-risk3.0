@@ -29,13 +29,13 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'plugins',
         name: 'PluginList',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/plugins/PluginListView.vue'),
         meta: { title: '插件检索' }
       },
       {
         path: 'plugins/:id',
         name: 'PluginDetail',
-        component: () => import('../views/PlaceholderView.vue'),
+        component: () => import('../views/plugins/PluginDetailView.vue'),
         meta: { title: '插件详情' }
       },
       {

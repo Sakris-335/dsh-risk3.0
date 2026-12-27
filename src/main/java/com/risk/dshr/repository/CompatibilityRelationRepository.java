@@ -25,9 +25,6 @@ public interface CompatibilityRelationRepository
             RelationType relationType
     );
 
-    /**
-     * 查询双方都处于本次选中集合中的已审核人工关系。
-     */
     @Query("""
             SELECT r
             FROM CompatibilityRelation r
@@ -43,11 +40,32 @@ public interface CompatibilityRelationRepository
             @Param("versionIds") Collection<Long> versionIds
     );
 
-    /**
-     * 统计指定来源和状态的关系。
-     */
     long countBySourceAndStatus(
             RelationSource source,
             RelationStatus status
+    );
+
+    /**
+     * 公开生态统计：
+     * 关系必须是 MANUAL + VERIFIED，
+     * 且关系双方插件均 PUBLISHED、双方版本均 ACTIVE。
+     */
+    @Query("""
+            SELECT COUNT(r)
+            FROM CompatibilityRelation r
+            JOIN r.pluginVersionA va
+            JOIN va.plugin pa
+            JOIN r.pluginVersionB vb
+            JOIN vb.plugin pb
+            WHERE r.source = :source
+              AND r.status = :status
+              AND va.status = com.risk.dshr.entity.enums.PluginVersionStatus.ACTIVE
+              AND vb.status = com.risk.dshr.entity.enums.PluginVersionStatus.ACTIVE
+              AND pa.status = com.risk.dshr.entity.enums.PluginStatus.PUBLISHED
+              AND pb.status = com.risk.dshr.entity.enums.PluginStatus.PUBLISHED
+            """)
+    long countPublicEffectiveRelations(
+            @Param("source") RelationSource source,
+            @Param("status") RelationStatus status
     );
 }

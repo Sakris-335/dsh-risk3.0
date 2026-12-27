@@ -61,13 +61,24 @@ public class SecurityConfig {
                         ).permitAll()
 
                         /*
-                         * 公开宿主版本目录及已审核兼容性声明。
-                         * 只开放 GET，不开放任何写操作。
+                         * 公开宿主版本及已审核兼容性声明。
                          */
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/dsh-versions",
                                 "/api/v1/dsh-versions/*/compatibility"
+                        ).permitAll()
+
+                        /*
+                         * 公开插件目录、插件详情、依赖声明及生态统计。
+                         * 只开放 GET，不开放写操作。
+                         */
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/plugins",
+                                "/api/v1/plugins/*",
+                                "/api/v1/plugins/*/dependencies",
+                                "/api/v1/stats/overview"
                         ).permitAll()
 
                         /*

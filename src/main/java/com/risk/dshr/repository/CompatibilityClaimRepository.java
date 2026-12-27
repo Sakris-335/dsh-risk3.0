@@ -32,19 +32,8 @@ public interface CompatibilityClaimRepository
             ClaimReviewStatus reviewStatus
     );
 
-    /**
-     * 统计指定审核状态的兼容性声明。
-     */
     long countByReviewStatus(ClaimReviewStatus reviewStatus);
 
-    /**
-     * 公开查询指定宿主版本下已审核通过的兼容性声明。
-     *
-     * 仅返回：
-     * - 声明审核状态 VERIFIED；
-     * - 插件主体状态 PUBLISHED；
-     * - 插件版本状态 ACTIVE。
-     */
     @Query("""
             SELECT c
             FROM CompatibilityClaim c
@@ -58,6 +47,25 @@ public interface CompatibilityClaimRepository
             """)
     List<CompatibilityClaim> findPublicVerifiedClaims(
             @Param("dshVersionId") Long dshVersionId,
+            @Param("reviewStatus") ClaimReviewStatus reviewStatus,
+            @Param("versionStatus") PluginVersionStatus versionStatus,
+            @Param("pluginStatus") PluginStatus pluginStatus
+    );
+
+    /**
+     * 公开生态统计：
+     * 只统计已审核声明，且所属插件和版本均满足公开准入。
+     */
+    @Query("""
+            SELECT COUNT(c)
+            FROM CompatibilityClaim c
+            JOIN c.pluginVersion pv
+            JOIN pv.plugin p
+            WHERE c.reviewStatus = :reviewStatus
+              AND pv.status = :versionStatus
+              AND p.status = :pluginStatus
+            """)
+    long countPublicVerifiedClaims(
             @Param("reviewStatus") ClaimReviewStatus reviewStatus,
             @Param("versionStatus") PluginVersionStatus versionStatus,
             @Param("pluginStatus") PluginStatus pluginStatus
