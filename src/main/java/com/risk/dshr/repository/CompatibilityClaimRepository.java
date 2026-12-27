@@ -94,4 +94,34 @@ public interface CompatibilityClaimRepository
             @Param("versionStatus") PluginVersionStatus versionStatus,
             @Param("pluginStatus") PluginStatus pluginStatus
     );
+
+    /**
+     * 统计具有有效宿主兼容声明的公开插件版本数量。
+     *
+     * 口径：
+     * 1. 声明审核状态 VERIFIED；
+     * 2. 插件版本 ACTIVE；
+     * 3. 插件主体 PUBLISHED；
+     * 4. 宿主版本 ACTIVE。
+     *
+     * 使用 COUNT DISTINCT，避免同一插件版本
+     * 对多个宿主版本声明时重复计数。
+     */
+    @Query("""
+            SELECT COUNT(DISTINCT pv.id)
+            FROM CompatibilityClaim c
+            JOIN c.pluginVersion pv
+            JOIN pv.plugin p
+            JOIN c.dshVersion dv
+            WHERE c.reviewStatus = :reviewStatus
+              AND pv.status = :versionStatus
+              AND p.status = :pluginStatus
+              AND dv.status = :hostStatus
+            """)
+    long countDistinctPublicVersionsWithVerifiedClaims(
+            @Param("reviewStatus") ClaimReviewStatus reviewStatus,
+            @Param("versionStatus") PluginVersionStatus versionStatus,
+            @Param("pluginStatus") PluginStatus pluginStatus,
+            @Param("hostStatus") DshVersionStatus hostStatus
+    );
 }

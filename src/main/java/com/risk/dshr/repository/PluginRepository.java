@@ -127,4 +127,29 @@ public interface PluginRepository extends JpaRepository<Plugin, Long> {
             Long id,
             PluginStatus status
     );
+
+    /**
+     * 当前公开插件的同名分组统计。
+     *
+     * Plugin.authorPrefix 独立存储，
+     * 因此这里直接按照 Plugin.name 分组。
+     *
+     * 仅统计 PUBLISHED 插件。
+     *
+     * 返回：
+     * Object[0] = 插件名称
+     * Object[1] = 插件数量
+     */
+    @Query("""
+            SELECT MIN(p.name), COUNT(p)
+            FROM Plugin p
+            WHERE p.status = :status
+            GROUP BY LOWER(TRIM(p.name))
+            HAVING COUNT(p) > 1
+            ORDER BY COUNT(p) DESC, LOWER(TRIM(p.name)) ASC
+            """)
+    List<Object[]> findPublicDuplicateNameGroups(
+            @Param("status") PluginStatus status,
+            Pageable pageable
+    );
 }

@@ -90,7 +90,8 @@ public class SecurityConfig {
                                 "/api/v1/plugins",
                                 "/api/v1/plugins/*",
                                 "/api/v1/plugins/*/dependencies",
-                                "/api/v1/stats/overview"
+                                "/api/v1/stats/overview",
+                                "/api/v1/stats/constraints"
                         ).permitAll()
 
                         /*

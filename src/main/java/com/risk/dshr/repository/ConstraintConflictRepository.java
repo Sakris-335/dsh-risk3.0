@@ -84,4 +84,110 @@ public interface ConstraintConflictRepository
             @Param("versionStatus") PluginVersionStatus versionStatus,
             @Param("pluginStatus") PluginStatus pluginStatus
     );
+
+    /**
+     * 统计指定正式分析任务中可以公开的 VERIFIED 冲突候选。
+     *
+     * 公开条件：
+     * 1. 候选 VERIFIED；
+     * 2. 所有 MUS 成员均属于 ACTIVE 插件版本；
+     * 3. 所有成员所属插件均为 PUBLISHED；
+     * 4. 可公开成员数量必须与候选记录的 memberCount 一致。
+     *
+     * 任意成员不满足公开条件，整个候选不参与统计。
+     */
+    @Query("""
+            SELECT COUNT(c)
+            FROM ConstraintConflict c
+            WHERE c.analysisRun.id = :runId
+              AND c.status = :conflictStatus
+              AND (
+                    SELECT COUNT(m.id)
+                    FROM ConstraintConflictMember m
+                    JOIN m.pluginVersion pv
+                    JOIN pv.plugin p
+                    WHERE m.conflict = c
+                      AND pv.status = :versionStatus
+                      AND p.status = :pluginStatus
+              ) = c.memberCount
+            """)
+    long countPublicVerifiedCandidatesForRun(
+            @Param("runId") Long runId,
+            @Param("conflictStatus")
+            ConstraintConflictStatus conflictStatus,
+            @Param("versionStatus")
+            PluginVersionStatus versionStatus,
+            @Param("pluginStatus") PluginStatus pluginStatus
+    );
+
+    /**
+     * 公开冲突候选类型分布。
+     *
+     * 只统计指定正式分析任务中
+     * 所有成员均满足公开条件的 VERIFIED 候选。
+     *
+     * 返回：
+     * Object[0] = ConstraintConflictType
+     * Object[1] = 数量
+     */
+    @Query("""
+            SELECT c.conflictType, COUNT(c)
+            FROM ConstraintConflict c
+            WHERE c.analysisRun.id = :runId
+              AND c.status = :conflictStatus
+              AND (
+                    SELECT COUNT(m.id)
+                    FROM ConstraintConflictMember m
+                    JOIN m.pluginVersion pv
+                    JOIN pv.plugin p
+                    WHERE m.conflict = c
+                      AND pv.status = :versionStatus
+                      AND p.status = :pluginStatus
+              ) = c.memberCount
+            GROUP BY c.conflictType
+            ORDER BY c.conflictType
+            """)
+    List<Object[]> findPublicConflictTypeDistribution(
+            @Param("runId") Long runId,
+            @Param("conflictStatus")
+            ConstraintConflictStatus conflictStatus,
+            @Param("versionStatus")
+            PluginVersionStatus versionStatus,
+            @Param("pluginStatus") PluginStatus pluginStatus
+    );
+
+    /**
+     * 公开 MUS 成员数量分布。
+     *
+     * 仅统计 VERIFIED 且所有成员均可公开的候选。
+     *
+     * 返回：
+     * Object[0] = memberCount
+     * Object[1] = 候选数量
+     */
+    @Query("""
+            SELECT c.memberCount, COUNT(c)
+            FROM ConstraintConflict c
+            WHERE c.analysisRun.id = :runId
+              AND c.status = :conflictStatus
+              AND (
+                    SELECT COUNT(m.id)
+                    FROM ConstraintConflictMember m
+                    JOIN m.pluginVersion pv
+                    JOIN pv.plugin p
+                    WHERE m.conflict = c
+                      AND pv.status = :versionStatus
+                      AND p.status = :pluginStatus
+              ) = c.memberCount
+            GROUP BY c.memberCount
+            ORDER BY c.memberCount ASC
+            """)
+    List<Object[]> findPublicMusSizeDistribution(
+            @Param("runId") Long runId,
+            @Param("conflictStatus")
+            ConstraintConflictStatus conflictStatus,
+            @Param("versionStatus")
+            PluginVersionStatus versionStatus,
+            @Param("pluginStatus") PluginStatus pluginStatus
+    );
 }
