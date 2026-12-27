@@ -13,7 +13,7 @@
 
 ## 当前状态
 
-- **最新全量回归：581 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**（20.1-F3-A 后；新增 PublicStatisticsServiceTest 2 项）。
+- **最新全量回归：585 项全部通过（Failures 0 / Errors 0 / Skipped 0, BUILD SUCCESS）**（20.1-F4-A 后；新增 AdminPluginManagementServiceTest 4 项）。
 - 20.0-I 定向：AuditLogServiceTest 4 + AuditLogControllerIntegrationTest 4 + MySqlAuditLogIntegrationTest 3 = 11 项通过。
 - 测试策略（用户最新要求）：开发优先；每批必须 test-compile；GPT 每批最多 0～1 个精简测试类（≤5 方法），不做 DTO/CRUD/字段映射测试；每批只跑精简测试，全量回归每 3～5 批或重要里程碑执行。
 - 20.1-A 联调冒烟（2026-12-27）：隔离库 `dsh_risk3_e2e`，真实 HTTP 冒烟 **32 项全部 PASS**（公开接口 200、匿名 401、管理员/发布者登录、403 隔离、导入批次 1、插件/版本/依赖/声明流程、分析任务 1 COMPLETED、冲突候选 1 VERIFIED、审计筛选、密码重置后旧 JWT 401、篡改 JWT 401、新密码登录 200）。
@@ -34,7 +34,9 @@
 - 20.1-F2-B 前端已完成：`types/api.ts` 增加 PublicCompatibilityClaim/PublicCompatibilityRelation/PublicConflictMember/PublicConflictCandidate 并扩展 PublicPluginDetail；`PluginDetailView.vue` 新增宿主兼容声明、人工插件关系、自动发现冲突候选三个分区及空状态，保留版本/依赖/仓库链接。验证：`npm run type-check`、`npm run build` 成功；浏览器插件 10 详情显示 1 条兼容声明（claim 14，SUPPORTED）、人工关系 0 条空状态、自动冲突候选 0 条空状态；Console 无应用 JS 异常（有 Element Plus underline 弃用 warning）；未改后端，全量保持 579。
 - 20.1-F3-A 统计后端已完成：新增公开 `GET /api/v1/stats/constraints`（及现有 overview 保留）；返回公开插件/版本数、宿主兼容覆盖率、依赖覆盖率/解析状态分布、依赖模块分布、已验证冲突候选/类型/MUS 规模、检查结论分布、最新正式算法性能、同名插件分组；Repository 增加统计聚合查询；SecurityConfig 放行公开 GET；未改前端。验证：test-compile BUILD SUCCESS；PublicStatisticsServiceTest 2 项通过；全量 581 通过；真实 HTTP overview/constraints 均 200，constraints 字段包含 generatedAt、publishedPlugins=3、activePluginVersions=3、versionsWithHostCompatibilityClaims=1、hostCompatibilityCoverageRate=0.3333、versionsWithParsedDependencies=3、dependencyCoverageRate=1.0、totalDependencyDeclarations=3、parseStatusDistribution（PARSED 3）、dependencyModuleDistribution 3 条、verifiedConflictCandidates=0、checkVerdictDistribution 等。
 - 20.1-F3-B 统计前端已完成：`types/api.ts` 增加 PublicConstraintStatistics 等类型；新增 `api/statistics.ts`；路由 `/statistics`、侧边栏“生态与算法统计”入口；`StatisticsView.vue` 用 ECharts 展示生态规模、覆盖率、解析状态、依赖模块、冲突/MUS、检查结论、算法性能、同名分组及空状态。机械 TS 修复：进度条 format 回调使用可选链，消除 TS18047。验证：type-check/build 成功；浏览器 `/statistics` 显示公开数据（3 插件/3 版本、覆盖 33.33%/100%、3 条依赖、UNKNOWN 检查 3、无正式分析性能数据）和 3 个图表画布；Console 无应用 JS 异常；后端无改动，全量保持 581。
+- 20.1-F4-A 管理员插件管理后端已完成：新增 `GET /api/v1/admin/plugins`（分页/状态筛选/keyword）、`PATCH /api/v1/admin/plugins/{id}/status`（PUBLISHED↔DELISTED）、`PUT /api/v1/admin/plugins/{id}/ownership`（发布者归属转移）、审计动作 `ADMIN_PLUGIN.DELIST/REPUBLISH/OWNER_TRANSFER`；插件行锁 + 目标发布者行锁 + 期望状态冲突 409；GlobalExceptionHandler/Repository 完整替换。机械修复：按最新响应完整文件表将 DTO 文件名对齐为 `AdminPluginStatusRequest.java`、`AdminPluginTransferRequest.java`（原首次截断回复记录名不同）；未改业务语义。验证：test-compile BUILD SUCCESS；AdminPluginManagementServiceTest 4 项通过；全量 585 通过；HTTP 验证：管理员列表 12 条全部状态；匿名 401、发布者 403；插件 8 下架后公开 404、重复下架幂等、恢复后公开 200；归属 3→8→3；PENDING 插件 12 下架 409；审计：DELIST=1、REPUBLISH=1、OWNER_TRANSFER=2。**已知注意**：GPT 提示 AdminUserService 并发禁用账号与新归属转移建议同用 `findByIdForUpdate`，本批未改，待 ChatGPT 确认是否补充。
 - 最近提交（均已推送）：
+  - `40da535`：20.1-F4-A 管理员插件管理后端（下架/恢复/归属转移/审计、4 项测试；全量 585；HTTP 验证通过）
   - `185311b`：20.1-F3-B P07 统计前端（类型/API/路由/导航/ECharts 页面；type-check/build 与浏览器验证通过）
   - `89b243e`：20.1-F3-A P07 统计后端（`/api/v1/stats/constraints`、聚合查询、SecurityConfig、2 项测试；全量 581）
   - `1ce7e01`：20.1-F2-B 前端公开插件详情展示（兼容声明/人工关系/自动冲突候选分区）
@@ -150,14 +152,14 @@
 1. 首次管理员尚未在本机数据库创建（需要通过环境变量显式初始化，方式见下）；历史测试用户密码不是 BCrypt，不能直接登录新接口。
 2. JWT 会话版本机制已完成（V20）：管理员重置密码/禁用账号后旧 JWT 失效；历史无 ver 的 JWT 被拒绝。
 3. 元数据导入：18.2-B1～B4 已完成 Repository、系统导入账号、ClaimSourceType.IMPORT、DTO、写入 Service、组级事务、错误明细持久化、管理员上传 Controller、关键 MySQL 验证与 V16 迁移；后续可按需要补导入批次查询/明细分页/错误下载接口。真实 3935 条原始快照未在本机找到（已复制旧项目示例数据 docs/sample-data 供开发）；实际导入演示需要用户提供真实数据文件或确认使用示例数据。
-4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1 访客组合检查 A/B、20.1-E2 审核历史/INSUFFICIENT、20.1-E3 导入历史/错误导出前后端均已完成并验证。20.1-F1（P02 检索增强）、F2（P03 详情增强）、F3（P07 统计）前后端均已完成并验证。
-5. 后续路线（2026-12-27 GPT 最终审计）：19.1–19.4、20.0-A～I、20.1-A～E、20.1-F1、20.1-F2、20.1-F3 完成；下一步 F4（M1 管理员插件管理）、F5（M2/M5 管理补充）、F6（数学回归测试）、F7（文档/最终回归）；真实 3935 条数据、全新库/旧库迁移验证与浏览器上传权限作为独立验收/环境前置条件。
+4. 20.0 页面阶段已完成；20.1-A（32 项）、20.1-B（23 项）、20.1-C（91 项）真实 HTTP 验证均已完成；20.1-D 浏览器核心流程已完成，未登录首页公开统计已修复并复验，部分 UI 场景待补测。20.1-E1 访客组合检查 A/B、20.1-E2 审核历史/INSUFFICIENT、20.1-E3 导入历史/错误导出前后端均已完成并验证。20.1-F1（P02 检索增强）、F2（P03 详情增强）、F3（P07 统计）前后端均已完成并验证；F4-A 管理员插件管理后端完成，等待 F4-B 前端。
+5. 后续路线（2026-12-27 GPT 最终审计）：19.1–19.4、20.0-A～I、20.1-A～E、20.1-F1～F3、20.1-F4-A 完成；下一步 F4-B（管理员插件管理前端）、F5（M2/M5 管理补充）、F6（数学回归测试）、F7（文档/最终回归）；真实 3935 条数据、全新库/旧库迁移验证与浏览器上传权限作为独立验收/环境前置条件。
 6. 20.0-B 已补公开插件检索/详情/依赖与公开生态统计 API，前端插件检索/详情页已接入；20.1-A 已用真实登录态管理员/发布者临时账号验证核心接口。
 7. 数据库迁移：已建立 audit_log、review_task、导入/分析/宿主确认/JWT 版本等手工迁移脚本（V14-V20）；本次 `dsh_risk3_e2e` 使用 Hibernate `ddl-auto=update` 自动建表未执行 V14-V20，后续需整理完整正式迁移方案并验证全新库。
 8. 脚本/环境缺口：本机没有 PowerShell 7（pwsh），已改用 Windows PowerShell 5.1 兼容版本；20.1-B 脚本会自动种子 ACTIVE 宿主版本，全新库可先运行它再运行完整冒烟；`Start-LocalE2E.ps1` 仍为交互式，本次后端是用等价环境变量手工启动验证的。浏览器扩展未开启“Allow access to file URLs”，UI 文件上传测试被阻止（需用户在浏览器扩展设置中开启后再复验）。
 9. 20.1-D 修复已完成（`113cbe2`）：未登录首页使用公开统计；已登录管理员仍使用管理员统计；两种身份均浏览器复验通过。浏览器扩展文件 URL 权限、宿主编辑、账号重置/禁用、UI 启动分析、UI 声明/冲突审核、审计详情抽屉仍为未复验/环境受限项。
 
-## 最近测试数量（最新全量 581）
+## 最近测试数量（最新全量 585）
 
 - 真实 MySQL：MySqlPersistence 3、MySqlCheckRecord 3、MySqlCombination 2、MySqlRealDataScenario 4、MySqlCheckRecordQuery 6、MySqlPublisher 8、MySqlReviewTask 8、MySqlAuditLog 3、MySqlReviewTaskConcurrency 2、MySqlDetectionAdmission 7、MySqlAdminStatistics 1、MySqlAdminUserManagement 1、MySqlMetadataImportIntegrationTest 4 = 52
 - Controller/Security MockMvc：AuthController 3、CombinationCheck 9、CombinationCheckSecurity 4、CheckRecord 7、Publisher 8、Review 12、AuditLog 4、AdminStatistics 3、AdminUser 6 = 56
@@ -189,6 +191,7 @@
 - 20.1-F2-B：无新增自动化测试；前端 type-check/build 成功；浏览器验证插件 10 详情三分区（兼容声明 1 条、人工关系/冲突候选空状态）；Console 无应用 JS 异常。
 - 20.1-F3-A：PublicStatisticsServiceTest 新增 2 项；定向 2 项、全量 581 项通过（2026-12-27）。
 - 20.1-F3-B：无新增自动化测试；前端 type-check/build 成功；浏览器 `/statistics` 页面与 3 个图表画布验证通过（空状态正常）；后端无改动。
+- 20.1-F4-A：AdminPluginManagementServiceTest 新增 4 项；定向 4 项、全量 585 项通过（2026-12-27）；HTTP 验证下架/恢复/归属/审计/权限通过。
 - 20.1-A 不新增后端测试；真实 API 冒烟脚本 32 项全部 PASS（详见上方）。
 - 20.1-B 不新增后端测试；`Invoke-AuthBoundary.ps1` 真实 HTTP 23 项 PASS（自动种子分支；复用分支 22 项 PASS）。
 - 20.1-C 不新增后端测试；`Invoke-BusinessClosure.ps1` 真实 HTTP 91 项 PASS。
@@ -206,7 +209,7 @@
 
 ## ChatGPT 对话记录
 
-- **当前对话（F4 接续）**：https://chatgpt.com/c/6b3123b6-9a4c-83ea-8fd7-e86fb5013409 （2026-12-27 新开；旧对话 https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa 上下文已满归档；已发送仓库 `main`、最新 `9e386b1`、测试基线 581 与 F4 任务）
+- **当前对话（F4 接续）**：https://chatgpt.com/c/6b3123b6-9a4c-83ea-8fd7-e86fb5013409 （标题“继续开发插件管理”；旧对话 https://chatgpt.com/c/6b3113fe-b858-83ea-a947-a944d2c3c9aa 上下文已满归档；F4-A 已完成，等待 F4-B 前端）
 - 旧对话「认证权限边界测试」：https://chatgpt.com/c/6b30fa6c-f980-83e8-8b83-0265c5b10fd3 （上下文已满归档；完成 20.1-B、20.1-C、20.1-D 核心流程、20.1-E1 A/B、20.1-E2-A 与 E2-B 初版）
 - 旧对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （上下文已满归档；完成 20.0-A～I 全部页面与 20.1-A E2E 基线）
 - 旧对话「MySQL集成测试」：https://chatgpt.com/c/6b30c980-5034-83e8-99c8-c23a13ca3b85 （历史归档；完成 B4、M4 19.1、19.2、19.3、19.4；全量 558）
