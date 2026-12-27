@@ -40,7 +40,7 @@
 - 19.3 宿主新版本重新确认：HostVersionConfirmationRequest 实体/状态枚举/决定枚举/Repository；HostVersionConfirmationService 幂等生成请求、发布者支持/不支持/暂不确认（明确响应复用 CompatibilityClaim RECONFIRM + 审核任务，暂不确认 DEFERRED 保留待响应）、管理员补齐；DshVersionService 创建事务内生成请求；发布者/管理员/公开兼容性 Controller；SecurityConfig 公开 GET；CompatibilityClaimRepository 公开已审核声明查询；V19 迁移已在本机 MySQL 执行；HostVersionConfirmationServiceTest 5 项、DshVersionServiceTest 5 项、CompatibilityClaimServiceTest 14 项、上下文/安全 5 项通过；未跑全量，预计 553；提交 `2ec3890`。
 
 ### 待办/风险
-- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4 已完成；接下来进行 20.0 Vue 3 前端与 20.1 前后端联调/E2E。
+- 下一阶段（2026-12-27）：19.1、19.2、19.3、19.4 已完成；开始 20.0 Vue 3 前端与 20.1 前后端联调/E2E。已新开 ChatGPT 对话「Vue 3 前端」：https://chatgpt.com/c/6b30e493-42f0-83e8-8c58-ac32f1873122 （发送 main `a5e3f45`、558 基线、20.0-A 脚手架请求）；上一对话「MySQL集成测试」归档。
 - 可按需要继续开发导入批次查询、明细分页、错误明细下载接口（排在 M4 之后）。
 - 真实 3935 数据文件仍待用户提供；目前用 docs/sample-data 示例。
 - 首次管理员尚未实际初始化（需用户用环境变量安全设置）；JWT 尚无密码/会话版本号，重置密码不使旧 token 立即失效。
