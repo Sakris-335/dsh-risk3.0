@@ -355,14 +355,35 @@ export interface MetadataImportBatch {
   batchId: number
   fileName: string
   fileFormat: 'CSV' | 'JSON'
+  fileSha256?: string | null
   datasetVersion: string | null
   status: MetadataImportBatchStatus
   totalPlugins: number
   successCount: number
   skippedCount: number
   failedCount: number
+  createdById?: number | null
+  createdByUsername?: string | null
   startedAt: string
   finishedAt: string | null
+}
+
+/**
+ * 插件组导入明细。
+ * 对应后端 MetadataImportDetailResponse。
+ */
+export interface MetadataImportDetail {
+  detailId: number
+  batchId: number
+  pluginId: number | null
+  pluginKey: string | null
+  pluginName: string | null
+  recordNumber: number | null
+  status: ImportDetailStatus
+  errorCode: string | null
+  fieldPath: string | null
+  errorMessage: string | null
+  createdAt: string
 }
 
 export type AnalysisRunStatus =
