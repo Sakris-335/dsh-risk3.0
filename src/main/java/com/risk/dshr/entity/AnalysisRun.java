@@ -25,12 +25,6 @@ public class AnalysisRun {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /**
-     * 分析数据批次标识。
-     *
-     * 指定导入批次时使用该批次成功导入的数据；
-     * 为 null 时表示分析当前正式准入数据。
-     */
     @Column(name = "dataset_version", nullable = false, length = 100)
     private String datasetVersion;
 
@@ -44,27 +38,33 @@ public class AnalysisRun {
     @Column(name = "status", nullable = false, length = 20)
     private AnalysisRunStatus status;
 
-    /**
-     * 参与分析的插件版本数量。
-     */
     @Column(name = "plugin_count", nullable = false)
     private int pluginCount;
 
     /**
-     * 参与确定性约束分析的有效依赖声明数量。
+     * 成功解析并实际参与约束求解的依赖声明数量。
      */
     @Column(name = "dependency_count", nullable = false)
     private int dependencyCount;
 
     /**
-     * 依赖模块倒排分组数量。
+     * 未知依赖声明数量。
+     *
+     * 包含：
+     * 1. parse_status != PARSED；
+     * 2. parse_status = PARSED，但重新解析原始表达式失败。
+     *
+     * 这些声明不参与 SAT/UNSAT 求解。
+     */
+    @Column(name = "unknown_dependency_count", nullable = false)
+    private int unknownDependencyCount;
+
+    /**
+     * 至少有两个有效约束声明的共同依赖模块数量。
      */
     @Column(name = "group_count", nullable = false)
     private int groupCount;
 
-    /**
-     * 生成的冲突候选数量。
-     */
     @Column(name = "candidate_count", nullable = false)
     private int candidateCount;
 
@@ -78,12 +78,6 @@ public class AnalysisRun {
     @JoinColumn(name = "created_by")
     private SysUser createdBy;
 
-    /**
-     * 可追溯到原始导入批次。
-     *
-     * 历史批次删除策略为数据库 RESTRICT；
-     * 不允许删除仍被分析任务引用的批次。
-     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "import_batch_id")
     private ImportBatch importBatch;
@@ -120,6 +114,7 @@ public class AnalysisRun {
         this.status = AnalysisRunStatus.PENDING;
         this.pluginCount = 0;
         this.dependencyCount = 0;
+        this.unknownDependencyCount = 0;
         this.groupCount = 0;
         this.candidateCount = 0;
         this.createdAt = LocalDateTime.now();
@@ -127,51 +122,27 @@ public class AnalysisRun {
 
     public void markRunning() {
         if (status != AnalysisRunStatus.PENDING) {
-            throw new IllegalStateException("只有 PENDING 分析任务可以启动");
+            throw new IllegalStateException(
+                    "只有 PENDING 分析任务可以启动"
+            );
         }
         this.status = AnalysisRunStatus.RUNNING;
     }
 
-    /**
-     * 更新分析过程中的统计数量。
-     */
-    public void updateProgress(
-            int pluginCount,
-            int dependencyCount,
-            int groupCount,
-            int candidateCount
-    ) {
-        if (status != AnalysisRunStatus.RUNNING) {
-            throw new IllegalStateException("只有 RUNNING 任务可以更新进度");
-        }
-
-        validateCounts(
-                pluginCount,
-                dependencyCount,
-                groupCount,
-                candidateCount
-        );
-
-        this.pluginCount = pluginCount;
-        this.dependencyCount = dependencyCount;
-        this.groupCount = groupCount;
-        this.candidateCount = candidateCount;
-    }
-
-    /**
-     * 结束分析任务。
-     */
     public void finish(
             AnalysisRunStatus finalStatus,
             int pluginCount,
             int dependencyCount,
+            int unknownDependencyCount,
             int groupCount,
             int candidateCount,
             long durationMs,
             String errorSummary
     ) {
         if (status != AnalysisRunStatus.RUNNING) {
-            throw new IllegalStateException("只有 RUNNING 任务可以结束");
+            throw new IllegalStateException(
+                    "只有 RUNNING 任务可以结束"
+            );
         }
 
         if (finalStatus != AnalysisRunStatus.COMPLETED
@@ -183,6 +154,7 @@ public class AnalysisRun {
         validateCounts(
                 pluginCount,
                 dependencyCount,
+                unknownDependencyCount,
                 groupCount,
                 candidateCount
         );
@@ -194,6 +166,7 @@ public class AnalysisRun {
         this.status = finalStatus;
         this.pluginCount = pluginCount;
         this.dependencyCount = dependencyCount;
+        this.unknownDependencyCount = unknownDependencyCount;
         this.groupCount = groupCount;
         this.candidateCount = candidateCount;
         this.durationMs = durationMs;
@@ -203,14 +176,18 @@ public class AnalysisRun {
     private void validateCounts(
             int pluginCount,
             int dependencyCount,
+            int unknownDependencyCount,
             int groupCount,
             int candidateCount
     ) {
         if (pluginCount < 0
                 || dependencyCount < 0
+                || unknownDependencyCount < 0
                 || groupCount < 0
                 || candidateCount < 0) {
-            throw new IllegalArgumentException("分析统计数量不能为负数");
+            throw new IllegalArgumentException(
+                    "分析统计数量不能为负数"
+            );
         }
     }
 
@@ -240,6 +217,10 @@ public class AnalysisRun {
 
     public int getDependencyCount() {
         return dependencyCount;
+    }
+
+    public int getUnknownDependencyCount() {
+        return unknownDependencyCount;
     }
 
     public int getGroupCount() {
